@@ -51,7 +51,9 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href="/636a8f1e76b38cb1b9eb0a3d88d7df6f.png" />
+	<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+	<link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192" />
+	<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 </svelte:head>
 
 <ModeWatcher defaultMode="dark" />
