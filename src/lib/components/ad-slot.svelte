@@ -47,7 +47,7 @@
 {:else if ADS_ENABLED && mounted && adsReady() && !adScript.failed}
   <aside
     aria-label={t("ads.advertisement")}
-    class={cn("w-full text-center has-[[data-ad-status=unfilled]]:hidden", className)}
+    class={cn("w-full text-center", className)}
   >
     {#key request}
       <ins
@@ -62,3 +62,17 @@
     {/key}
   </aside>
 {/if}
+
+<style>
+  /* AdSense won't fill a slot without a width, so an empty one keeps it but takes no height or margins.
+     blockers' stand-in scripts mark slots filled too, but only a real ad loads its iframe from a url */
+  aside:has(> ins):not(:has(:global([data-ad-status="filled"] iframe[src]))) {
+    height: 0;
+    margin-block: 0;
+    overflow: hidden;
+  }
+  /* one that ends a stack drops the gap above it too */
+  :global(:has(+ aside:last-child > ins.adsbygoogle):not(:has(+ aside:last-child [data-ad-status="filled"] iframe[src]))) {
+    margin-block-end: 0;
+  }
+</style>

@@ -129,6 +129,11 @@
     "body": "The chart, replays and comments will be deleted. This can't be undone.",
     "typeToConfirm": "Type {1} to confirm"
   },
+  "externalLink": {
+    "title": "External Site URL",
+    "body": "This is an external site that UntitledCharts does not control. Proceed?",
+    "open": "Open Link"
+  },
   "nav": {
     "logout": "Logout",
     "searchCharts": "Search charts",

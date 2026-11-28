@@ -4,6 +4,7 @@
 	import LoginModal from "$lib/components/login-modal.svelte";
 	import SessionExpiredNotice from "$lib/components/session-expired-notice.svelte";
 	import AuthorCard from "$lib/components/author-card.svelte";
+	import ExternalLinkDialog from "$lib/components/external-link-dialog.svelte";
 	import { onMount, untrack } from "svelte";
 	import { session } from "$lib/state/session.svelte";
 	import { restoreAccent } from "$lib/state/accent.js";
@@ -66,3 +67,5 @@
 <SessionExpiredNotice />
 
 <AuthorCard />
+
+<ExternalLinkDialog />

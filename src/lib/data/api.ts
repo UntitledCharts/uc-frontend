@@ -291,6 +291,8 @@ export async function fetchMyCharts(
     page: 0,
     ...params,
   };
+  // the api reads PUBLIC as every public chart on the site, the dashboard means only the caller's
+  if (merged.status === "PUBLIC") merged.status = "PUBLIC_MINE";
   return mapPage(await getJson(fetchFn, `${API_URL}/v1/charts?${query(merged)}`, { headers: bearer(sessionKey) }));
 }
 
