@@ -5,11 +5,12 @@
   import type { Attachment } from "svelte/attachments";
   import { t } from "$lib/i18n.svelte.js";
   import { ADSENSE_CLIENT, ADSENSE_SLOT, ADS_ENABLED } from "$lib/config.js";
-  import { adScript } from "$lib/state/ads.svelte.js";
+  import { adFree, adScript, adsReady } from "$lib/state/ads.svelte.js";
   import { cn } from "$lib/utils.js";
 
-  // the box is server rendered at ad height, the <ins> only in the browser; pages stay alive across
-  // URLs of the same route, so a new URL (or `refresh` value) asks for a new ad
+  // ads render only in the browser and reserve no space, so the page shifts when one fills; the dev server
+  // shows placeholder boxes instead. pages stay alive across URLs of the same route, so a new URL
+  // (or `refresh` value) asks for a new ad
   let {
     fullWidth = true,
     refresh = "",
@@ -37,22 +38,17 @@
   };
 </script>
 
-{#if ADS_ENABLED}
-<aside
-  aria-label={t("ads.advertisement")}
-  class={cn(
-    "min-h-[280px] w-full text-center has-[[data-ad-status=unfilled]]:hidden",
-    mounted && adScript.failed && "hidden",
-    className,
-  )}
->
-  {#if dev}
-    <div
-      class="text-muted-foreground bg-muted/30 grid min-h-[280px] place-items-center rounded-2xl border border-dashed text-xs"
-    >
+{#if dev && !adFree()}
+  <aside aria-label={t("ads.advertisement")} class={cn("w-full", className)}>
+    <div class="text-muted-foreground bg-muted/30 grid min-h-[280px] place-items-center rounded-2xl border border-dashed text-xs">
       {t("ads.advertisement")}
     </div>
-  {:else if mounted && !adScript.failed}
+  </aside>
+{:else if ADS_ENABLED && mounted && adsReady() && !adScript.failed}
+  <aside
+    aria-label={t("ads.advertisement")}
+    class={cn("w-full text-center has-[[data-ad-status=unfilled]]:hidden", className)}
+  >
     {#key request}
       <ins
         {@attach push}
@@ -64,6 +60,5 @@
         data-full-width-responsive={fullWidth ? "true" : "false"}
       ></ins>
     {/key}
-  {/if}
-</aside>
+  </aside>
 {/if}

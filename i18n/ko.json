@@ -100,7 +100,5 @@
     "artistsPlaceholder": "아티스트 검색...",
     "descriptionPlaceholder": "설명으로 검색..."
   },
-  "preview": {
-    "qualityMax": "최대"
-  }
+  "preview": {}
 }

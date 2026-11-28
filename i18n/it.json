@@ -113,7 +113,5 @@
     "artistsPlaceholder": "Cerca tra gli artisti...",
     "descriptionPlaceholder": "Cerca nelle descrizioni..."
   },
-  "preview": {
-    "qualityMax": "Massimo"
-  }
+  "preview": {}
 }

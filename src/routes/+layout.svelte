@@ -13,7 +13,7 @@
 	import { afterNavigate, beforeNavigate } from "$app/navigation";
 	import { setPendingNavigation } from "$lib/load-failure.js";
 	import { dev } from "$app/environment";
-	import { ADSENSE_SRC, adScript } from "$lib/state/ads.svelte.js";
+	import { ADSENSE_SRC, adScript, adsReady } from "$lib/state/ads.svelte.js";
 	import { ADS_ENABLED } from "$lib/config.js";
 
 	let { children, data } = $props();
@@ -31,6 +31,17 @@
 		useSiteAssets(data.defaultBanner);
 	});
 
+	// the ad script waits for the session, so mods and admins never load it
+	$effect(() => {
+		if (dev || !ADS_ENABLED || !adsReady() || document.querySelector(`script[src="${ADSENSE_SRC}"]`)) return;
+		const script = document.createElement("script");
+		script.async = true;
+		script.src = ADSENSE_SRC;
+		script.crossOrigin = "anonymous";
+		script.onerror = () => (adScript.failed = true);
+		document.head.append(script);
+	});
+
 	onMount(() => {
 		restoreAccent();
 		loadPrefs();
@@ -40,9 +51,6 @@
 
 <svelte:head>
 	<link rel="icon" href="/636a8f1e76b38cb1b9eb0a3d88d7df6f.png" />
-	{#if !dev && ADS_ENABLED}
-		<script async src={ADSENSE_SRC} crossorigin="anonymous" onerror={() => (adScript.failed = true)}></script>
-	{/if}
 </svelte:head>
 
 <ModeWatcher defaultMode="dark" />

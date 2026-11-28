@@ -114,7 +114,5 @@
     "artistsPlaceholder": "Поиск по артисту...",
     "descriptionPlaceholder": "Поиск по описанию..."
   },
-  "preview": {
-    "qualityMax": "Максимальный"
-  }
+  "preview": {}
 }

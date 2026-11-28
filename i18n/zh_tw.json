@@ -114,7 +114,5 @@
     "artistsPlaceholder": "搜尋作曲者...",
     "descriptionPlaceholder": "在描述中尋找..."
   },
-  "preview": {
-    "qualityMax": "最大"
-  }
+  "preview": {}
 }

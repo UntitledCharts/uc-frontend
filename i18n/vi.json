@@ -114,7 +114,5 @@
     "artistsPlaceholder": "Tìm kiếm theo nghệ sĩ...",
     "descriptionPlaceholder": "Tìm kiếm trong phần mô tả..."
   },
-  "preview": {
-    "qualityMax": "???-???"
-  }
+  "preview": {}
 }
