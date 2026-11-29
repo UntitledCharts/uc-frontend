@@ -34,7 +34,7 @@
 	},
 	"dependencies": {
 		"@tailwindcss/vite": "^4.3.0",
-		"@untitledcharts/sonolus-next-rush-preview": "https://github.com/UntitledCharts/sonolus-next-rush-preview/releases/download/v0.2.2/untitledcharts-sonolus-next-rush-preview-0.2.2.tgz",
+		"@untitledcharts/sonolus-next-rush-preview": "https://github.com/UntitledCharts/sonolus-next-rush-preview/releases/download/v0.2.3/untitledcharts-sonolus-next-rush-preview-0.2.3.tgz",
 		"tailwindcss": "^4.3.0",
 		"wavesurfer.js": "^7.12.8"
 	}
