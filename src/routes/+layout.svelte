@@ -18,6 +18,7 @@
 	import { dev } from "$app/environment";
 	import { ADSENSE_SRC, adScript, adsReady } from "$lib/state/ads.svelte.js";
 	import { ADS_ENABLED } from "$lib/config.js";
+	import { fontCss } from "$lib/fonts.js";
 
 	let { children, data } = $props();
 
@@ -58,6 +59,7 @@
 	<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
 	<link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192" />
 	<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+	{@html `<style id="site-fonts">${fontCss()}</style>`}
 </svelte:head>
 
 <ModeWatcher defaultMode="dark" />

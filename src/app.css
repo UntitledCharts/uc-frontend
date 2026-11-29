@@ -1,10 +1,7 @@
 @layer theme, base, components, daisyui, utilities;
 
 @import "tailwindcss";
-@import "@fontsource-variable/unbounded";
-@import "@fontsource-variable/geist";
-@import "@fontsource/zen-kaku-gothic-new/400.css";
-@import "@fontsource/zen-kaku-gothic-new/700.css";
+@import "./fonts.css";
 
 /* FOT-Rodin, only for result labels (FULL COMBO, ALL PERFECT...). Cut down to capitals and digits. */
 @font-face {
@@ -174,10 +171,11 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
-  --font-sans: 'Geist Variable', 'Zen Kaku Gothic New', sans-serif;
+  /* --font-site is the page language's stack from fontCss() in lib/fonts.ts */
+  --font-sans: var(--font-site);
 
-  --font-heading: 'Unbounded Variable', 'Geist Variable', 'Zen Kaku Gothic New', sans-serif;
-  --font-rodin: 'Rodin', 'Unbounded Variable', sans-serif;
+  --font-heading: var(--font-site);
+  --font-rodin: 'Rodin', var(--font-site);
 
   --radius-2xl: calc(var(--radius) * 1.6);
   --radius-3xl: calc(var(--radius) * 1.85);
@@ -267,13 +265,6 @@ body.ambient-page {
   mask-image: radial-gradient(white, black);
 }
 
-/* Unbounded runs heavy; one step lighter than the requested weight reads right. */
-.font-heading {
-  letter-spacing: -0.01em;
-}
-.font-heading:is(.font-bold, .font-extrabold, .font-black) {
-  font-weight: 620;
-}
 
 @keyframes badge-pulse {
   0% { box-shadow: 0 0 0 0 currentColor; opacity: 1; }
