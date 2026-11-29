@@ -50,7 +50,6 @@
   bind:complete={ticked}
   {invalid}
   title={t("visibility.checklistTitle")}
-  hint={t("visibility.checklistHint")}
   items={[
     ...(notice ? [{ label: t("visibility.confirmNotice"), quote: notice }] : []),
     ...statements.map((key) => t(key)),

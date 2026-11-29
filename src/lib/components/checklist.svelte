@@ -18,7 +18,7 @@
     children,
   }: {
     title: string;
-    hint: string;
+    hint?: string;
     items: Item[];
     required: string;
     locked?: Locked[];
@@ -51,12 +51,12 @@
 </script>
 
 <fieldset
-  aria-describedby={`${uid}-hint${showError ? ` ${uid}-error` : ""}`}
+  aria-describedby={[hint && `${uid}-hint`, showError && `${uid}-error`].filter(Boolean).join(" ") || undefined}
   class="bg-card rounded-2xl border p-5"
 >
   <legend class="float-left mb-1 w-full text-base font-semibold">{title}</legend>
-  <p id={`${uid}-hint`} class="text-muted-foreground clear-both mb-4 text-sm">{hint}</p>
-  <div class={cn((showError || lockedFailing) && "border-l-4 border-rose-500 pl-4")}>
+  {#if hint}<p id={`${uid}-hint`} class="text-muted-foreground clear-both mb-4 text-sm">{hint}</p>{/if}
+  <div class={cn("clear-both", !hint && "pt-3", (showError || lockedFailing) && "border-l-4 border-rose-500 pl-4")}>
     {#if showError}
       <p id={`${uid}-error`} class="mb-3 text-sm font-medium text-rose-600 dark:text-rose-400">
         <span class="sr-only">{t("generic.error")}:</span>

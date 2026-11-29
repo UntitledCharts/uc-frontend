@@ -748,7 +748,6 @@
   },
   "visibility": {
     "checklistTitle": "Before you publish",
-    "checklistHint": "Public charts are listed in the catalog for everyone. Tick each statement to confirm it is true.",
     "confirmNotWip": "I confirm this chart is not incomplete, a work in progress chart, or a test chart",
     "confirmNotJoke": "I confirm this is not an impossible or joke chart",
     "confirmNotOfficial": "I confirm this is not an official chart from any rhythm game, unless specifically allowed by the game developers",
