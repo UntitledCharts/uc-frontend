@@ -398,6 +398,7 @@
     "watchReplay": "Xem bản phát lại",
     "backToChart": "Quay về Chart",
     "playedBy": "Được chơi bởi",
+    "watchVia": "Xem trong {1}",
     "scoreNotFound": "Không tìm thấy điểm số này trên bảng xếp hạng. Có thể nó đã bị gỡ hoặc được thay thế bằng một lượt chơi mới gần đây.",
     "engine": "Engine",
     "createdAt": "Đã tạo {1}"
