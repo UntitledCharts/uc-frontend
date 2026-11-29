@@ -302,7 +302,7 @@
           placeholder={t("settings.bioPlaceholder")}
           class="bg-card focus-visible:ring-ring/50 w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus-visible:ring-2"
         />
-        <span class="text-muted-foreground block text-right text-[11px] tabular-nums">{description.length}/2000</span>
+        <span class="text-muted-foreground block text-right text-[11px] tabular-nums">{description.length}/{limits.text.account_description}</span>
       </div>
 
       <div class="mt-3 flex items-center justify-end gap-3">

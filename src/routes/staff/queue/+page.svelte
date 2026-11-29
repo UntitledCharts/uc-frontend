@@ -55,10 +55,10 @@
     replaceState(qs ? `${page.url.pathname}?${qs}` : page.url.pathname, page.state);
   });
 
-  let filterSig = "";
+  let filterSig: string | null = null;
   $effect(() => {
     const sig = toQuery();
-    if (filterSig && sig !== filterSig) queuePage = 1;
+    if (filterSig !== null && sig !== filterSig) queuePage = 1;
     filterSig = sig;
   });
 

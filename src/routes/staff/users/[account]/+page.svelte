@@ -138,7 +138,10 @@
   {/if}
   {#if canNotify}
     <StaffSection title={t("staff.sendNotification")} icon={RiSendPlaneLine} class="flex-1">
-      <NotificationForm accountId={account.sonolus_id} />
+      <!-- a draft belongs to the account it was written for -->
+      {#key account.sonolus_id}
+        <NotificationForm accountId={account.sonolus_id} />
+      {/key}
     </StaffSection>
   {/if}
 {/snippet}

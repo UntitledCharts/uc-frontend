@@ -61,8 +61,8 @@ export function blankField(values: ChartFieldValues, descriptionRequired: boolea
 const sameTags = (a: string[], b: string[]) => [...a].sort().join(",") === [...b].sort().join(",");
 
 // the fields that differ from the saved chart, as PATCH /v1/charts/{id} takes them
-export function chartFieldChanges(chart: Chart, values: ChartFieldValues): EditData {
-  const saved = chartFields(chart);
+// saved is the form's starting point, so a tag list that loads later can't make an untouched manual tag look removed
+export function chartFieldChanges(chart: Chart, values: ChartFieldValues, saved: ChartFieldValues = chartFields(chart)): EditData {
   const changes: EditData = {};
   if (values.title.trim() !== chart.title) changes.title = values.title.trim();
   if (values.artists.trim() !== chart.artists) changes.artists = values.artists.trim();

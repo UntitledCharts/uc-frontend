@@ -36,23 +36,32 @@
     input?.focus();
   }
 
-  // everything before the last comma becomes tags, the rest stays in the field
-  function oninput() {
+  // everything before the last comma becomes tags, the rest stays in the field, not while an ime is composing
+  function split() {
     if (!SEPARATORS.test(draft)) return;
     const parts = draft.split(SEPARATORS);
     draft = parts.pop() ?? "";
     add(parts);
   }
 
+  function oninput(e: Event) {
+    if (!(e as InputEvent).isComposing) split();
+  }
+
+  // the pasted text replaces what's selected in the field
   function onpaste(e: ClipboardEvent) {
     const text = e.clipboardData?.getData("text") ?? "";
     if (!SEPARATORS.test(text)) return;
     e.preventDefault();
-    add((draft + text).split(SEPARATORS));
+    const field = e.currentTarget as HTMLInputElement;
+    const start = field.selectionStart ?? draft.length;
+    const end = field.selectionEnd ?? draft.length;
+    add((draft.slice(0, start) + text + draft.slice(end)).split(SEPARATORS));
     draft = "";
   }
 
   function onkeydown(e: KeyboardEvent) {
+    if (e.isComposing) return;
     if (e.key === "Enter") {
       e.preventDefault();
       add([draft]);
@@ -100,6 +109,7 @@
       placeholder={value.length ? undefined : placeholder}
       enterkeyhint="done"
       {oninput}
+      oncompositionend={split}
       {onpaste}
       {onkeydown}
       {onblur}

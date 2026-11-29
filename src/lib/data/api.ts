@@ -603,13 +603,13 @@ export async function fetchLeaderboard(
   page = 0,
   limit = 10,
   sessionKey?: string | null,
-): Promise<{ data: ScoreEntry[]; pageCount: number }> {
+): Promise<Paged<ScoreEntry> | null> {
   const json = await getJson(
     fetchFn,
     `${API_URL}/v1/charts/${id}/leaderboards?${query({ page, limit, leaderboard_type: type })}`,
     auth(sessionKey),
   );
-  if (!json) return { data: [], pageCount: 1 };
+  if (!json) return null;
   const data = Array.isArray(json.items) ? (json.items as Raw[]).map(mapScore) : [];
   return { data, pageCount: Math.max(1, num(json.page_count, 1)) };
 }

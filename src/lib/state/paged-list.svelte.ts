@@ -19,6 +19,12 @@ export class PagedList<T> {
     this.loading = true;
     const result = await this.#load(this.page - 1);
     if (mine !== this.#token) return;
+    // a delete can empty the last page, so it moves back to the new last one
+    const last = Math.max(result?.pageCount ?? 1, 1);
+    if (result && !result.data.length && this.page > last) {
+      this.page = last;
+      return this.fetch();
+    }
     this.failed = !result;
     this.items = result?.data ?? [];
     this.pageCount = result?.pageCount ?? 0;

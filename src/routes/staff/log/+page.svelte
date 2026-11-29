@@ -45,6 +45,8 @@
   let until = $state(toLocal(start.until));
   let error = $state<string | null>(null);
   let busy = $state(false);
+  // bumped by clear so an actor lookup that finishes after it is dropped
+  let generation = 0;
 
   const actionOptions = $derived([
     { value: "", label: t("generic.any") },
@@ -61,8 +63,10 @@
     const next: StaffActionFilters = {};
     if (actor.trim()) {
       const ref = accountRefIn(actor);
+      const mine = generation;
       busy = true;
       const profile = ref ? await fetchAccountByHandle(fetch, ref) : null;
+      if (mine !== generation) return;
       busy = false;
       if (!profile) {
         error = t("staff.notFound");
@@ -87,6 +91,8 @@
   }
 
   function clear() {
+    generation++;
+    busy = false;
     actor = "";
     action = "";
     targetType = "";

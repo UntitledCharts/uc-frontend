@@ -195,17 +195,20 @@
     const id = await nextInQueue(key, chart.id, me);
     nextBusy = false;
     if (id) goto(staffChartPath(id));
+    else if (id === false) reviewMessage = { ok: false, text: t("generic.error") };
     else reviewMessage = { ok: true, text: t("staff.queueEmpty") };
   }
 
   // the details form starts over for each chart, and from the saved chart after a save
   let values = $state(emptyChartFields());
+  let savedValues = $state(emptyChartFields());
   let saving = $state(false);
   let editMessage = $state<Message>(null);
   let valuesFor = "";
   $effect.pre(() => {
     if (chart && chart.id !== valuesFor) {
       valuesFor = chart.id;
+      savedValues = chartFields(chart);
       values = chartFields(chart);
       reviewMessage = null;
       editMessage = null;
@@ -215,9 +218,10 @@
     !!chart?.difficulty && (chart.status === "PUBLIC" || chart.scheduled_publish !== null),
   );
 
-  const detailsDirty = $derived(Object.keys(chartFieldChanges(chart, values)).length > 0);
+  const detailsDirty = $derived(Object.keys(chartFieldChanges(chart, values, savedValues)).length > 0);
 
   function resetDetails() {
+    savedValues = chartFields(chart);
     values = chartFields(chart);
     editMessage = null;
   }
@@ -235,7 +239,7 @@
       editMessage = { ok: false, text: problem };
       return;
     }
-    const changes = chartFieldChanges(chart, values);
+    const changes = chartFieldChanges(chart, values, savedValues);
     if (Object.keys(changes).length === 0) {
       editMessage = { ok: true, text: t("generic.saved") };
       return;
@@ -243,14 +247,18 @@
     saving = true;
     editMessage = null;
     const res = await editChart(key, chart.id, changes, {});
-    saving = false;
     if (!res.ok) {
+      saving = false;
       editMessage = { ok: false, text: formFailure(res) };
       return;
     }
     editMessage = { ok: true, text: t("generic.saved") };
     await invalidateAll();
-    if (data.chart) values = chartFields(data.chart);
+    if (data.chart) {
+      savedValues = chartFields(data.chart);
+      values = chartFields(data.chart);
+    }
+    saving = false;
   }
 
   const chip = "rounded-full border px-2 py-0.5 text-[11px] font-semibold";
@@ -340,13 +348,16 @@
           </h2>
           <p class="text-muted-foreground text-sm">{t("staff.detailsHint")}</p>
         </div>
-        <ChartFields
-          bind:values
-          {limits}
-          decimalRating
-          {difficultyRequired}
-          descriptionRequired={!!chart.description}
-        />
+        <!-- locked until the saved chart reloads -->
+        <fieldset disabled={saving} class="min-w-0">
+          <ChartFields
+            bind:values
+            {limits}
+            decimalRating
+            {difficultyRequired}
+            descriptionRequired={!!chart.description}
+          />
+        </fieldset>
         <SaveBar dirty={detailsDirty} busy={saving} message={editMessage} onreset={resetDetails} submit />
       </form>
     {/if}

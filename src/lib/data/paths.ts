@@ -17,7 +17,13 @@ export const staffUserPath = (account: string | number) => `/staff/users/${encod
 export function accountRefIn(text: string): string | null {
   const value = text.trim();
   const linked = value.match(/\/users\/([^/?#\s]+)/)?.[1];
-  if (linked) return decodeURIComponent(linked);
+  if (linked) {
+    try {
+      return decodeURIComponent(linked);
+    } catch {
+      return null;
+    }
+  }
   return /^[A-Za-z0-9_-]+$/.test(value) ? value : null;
 }
 

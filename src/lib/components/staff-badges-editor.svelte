@@ -40,12 +40,15 @@
   }
 
   async function save() {
+    // fixed before the first request, so a refresh while saving can't drop staged changes
+    const id = account.sonolus_id;
+    const changes = grantable
+      .map((badge) => ({ badge: badge.badge, want: draft.includes(badge.badge) }))
+      .filter((change) => change.want !== saved.includes(change.badge));
     busy = true;
     message = null;
-    for (const badge of grantable) {
-      const want = draft.includes(badge.badge);
-      if (want === saved.includes(badge.badge)) continue;
-      const res = want ? await setBadge(key(), account.sonolus_id, badge.badge, 1) : await removeBadge(key(), account.sonolus_id, badge.badge);
+    for (const { badge, want } of changes) {
+      const res = want ? await setBadge(key(), id, badge, 1) : await removeBadge(key(), id, badge);
       if (!res.ok) {
         message = { ok: false, text: staffFailure(res) };
         break;

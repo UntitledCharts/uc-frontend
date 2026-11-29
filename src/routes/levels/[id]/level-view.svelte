@@ -168,7 +168,7 @@
     lbLoading = true;
     fetchLeaderboard(fetch, id, type, p - 1, PERPAGE, storedSessionKey()).then((r) => {
       if (mine !== lbToken) return;
-      lb = r;
+      lb = r ?? { data: [], pageCount: 1 };
       lbLoading = false;
     });
   });

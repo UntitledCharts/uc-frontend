@@ -29,14 +29,18 @@
       if (panel?.contains(target) || badgePopover.trigger?.contains(target)) return;
       badgePopover.close();
     }
+    // focus goes back to the badge, and tab carries on from there
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") badgePopover.close();
+      if (e.key !== "Escape" && !(e.key === "Tab" && panel?.contains(document.activeElement))) return;
+      badgePopover.trigger?.focus();
+      badgePopover.close();
     }
     const close = () => badgePopover.close();
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("keydown", onKeyDown);
     window.addEventListener("scroll", close, true);
     window.addEventListener("resize", close);
+    panel?.focus({ preventScroll: true });
     return () => {
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown);
@@ -50,9 +54,10 @@
   <div
     bind:this={panel}
     role="dialog"
+    tabindex="-1"
     aria-labelledby={`${uid}-name`}
     style={`width:${WIDTH}px;${position}`}
-    class="bg-popover text-popover-foreground ring-foreground/10 fixed z-[60] space-y-2 rounded-2xl p-3.5 shadow-xl ring-1"
+    class="bg-popover text-popover-foreground ring-foreground/10 fixed z-[60] space-y-2 rounded-2xl p-3.5 shadow-xl ring-1 outline-none"
   >
     <div class="flex items-center gap-3">
       <img src={badge.image} alt="" width="128" height="128" class="size-10 shrink-0" />

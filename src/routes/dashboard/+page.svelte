@@ -99,10 +99,10 @@
     replaceState(qs ? `${page.url.pathname}?${qs}` : page.url.pathname, page.state);
   });
 
-  let filterSig = "";
+  let filterSig: string | null = null;
   $effect(() => {
     const sig = toQuery();
-    if (filterSig && sig !== filterSig) dashPage = 1;
+    if (filterSig !== null && sig !== filterSig) dashPage = 1;
     filterSig = sig;
   });
 

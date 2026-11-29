@@ -46,8 +46,8 @@ function skip(id: string): void {
   }
 }
 
-// the oldest queued chart the reviewer didn't pass over or upload, null when none
-export async function nextInQueue(sessionKey: string, currentId: string, reviewerId: string): Promise<string | null> {
+// the oldest queued chart the reviewer didn't pass over or upload, null when none and false when the queue didn't load
+export async function nextInQueue(sessionKey: string, currentId: string, reviewerId: string): Promise<string | null | false> {
   skip(currentId);
   const passed = new Set(skipped());
   const fields = defaultFilters();
@@ -55,8 +55,8 @@ export async function nextInQueue(sessionKey: string, currentId: string, reviewe
   const params = queueParams(fields);
   for (let page = 0; page < NEXT_PAGES; page++) {
     const result = await fetchReviewQueue(fetch, sessionKey, { ...params, page });
-    if (!result) return null;
-    const next = result.data.find((chart) => !passed.has(chart.id) && chart.author !== reviewerId);
+    if (!result) return false;
+    const next = result.data.find((chart) => chart.id !== currentId && !passed.has(chart.id) && chart.author !== reviewerId);
     if (next) return next.id;
     if (page + 1 >= result.pageCount) return null;
   }

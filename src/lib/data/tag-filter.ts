@@ -43,11 +43,13 @@ export function chipState(filter: TagFilter, tag: string): "include" | "exclude"
 }
 
 // off, then must include, then must not include, then off again
+// an edited chip list replaces whatever advanced tree it came from
 export function cycleChip(filter: TagFilter, tag: string): void {
   const index = filter.chips.findIndex((c) => c.tag === tag);
   if (index === -1) filter.chips.push({ tag, exclude: false });
   else if (!filter.chips[index].exclude) filter.chips[index].exclude = true;
   else filter.chips.splice(index, 1);
+  filter.root = { match: "all", items: filter.chips.map((c) => ({ ...c })) };
 }
 
 // chips of a flat "all of" group, null when the group can't be shown as chips
@@ -123,7 +125,7 @@ export function tagFilterFromParam(value: string | null): TagFilter {
   const seen = new Set<string>();
   for (const part of text.split(",")) {
     const condition = parseCondition(part);
-    if (condition && !seen.has(condition.tag)) {
+    if (condition && !seen.has(condition.tag) && filter.chips.length < MAX_QUERY_TAGS) {
       seen.add(condition.tag);
       filter.chips.push(condition);
     }

@@ -12,12 +12,14 @@
     type PermissionInfo,
   } from "$lib/data/index.js";
   import SaveBar from "./save-bar.svelte";
+  import Button from "./button.svelte";
 
   // staged until saved, and you can only change what you hold yourself
   let { accountId, locked }: { accountId: string; locked: boolean } = $props();
 
   let catalog = $state<PermissionInfo[]>([]);
   let grants = $state<PermissionGrant[] | null>(null);
+  let failed = $state(false);
   let draft = $state<string[]>([]);
   let busy = $state(false);
   let message = $state<{ ok: boolean; text: string } | null>(null);
@@ -27,9 +29,13 @@
   const saved = $derived((grants ?? []).filter((g) => g.granted_at !== null || g.included_by === null).map((g) => g.permission));
 
   async function load(id: string) {
+    failed = false;
     const [list, held] = await Promise.all([fetchPermissionCatalog(fetch), fetchPermissionGrants(fetch, id, key())]);
+    // a load for an account that's no longer shown is dropped
+    if (id !== accountId) return;
     catalog = list;
     grants = held;
+    failed = !held;
     draft = (held ?? []).filter((g) => g.granted_at !== null || g.included_by === null).map((g) => g.permission);
   }
 
@@ -74,13 +80,14 @@
   }
 
   async function save() {
+    const id = accountId;
     busy = true;
     message = null;
     const grant = draft.filter((p) => !saved.includes(p));
     // a permission a staged role still includes can't be revoked on its own
     const revoke = saved.filter((p) => !draft.includes(p) && !includedBy(p));
     for (const [permission, granted] of [...grant.map((p) => [p, true] as const), ...revoke.map((p) => [p, false] as const)]) {
-      const res = await setPermission(key(), accountId, permission, granted);
+      const res = await setPermission(key(), id, permission, granted);
       if (!res.ok) {
         message = { ok: false, text: staffFailure(res) };
         break;
@@ -88,7 +95,7 @@
     }
     if (!message) message = { ok: true, text: t("generic.saved") };
     busy = false;
-    await Promise.all([load(accountId), invalidateAll()]);
+    await Promise.all([load(id), invalidateAll()]);
   }
 
   function reset() {
@@ -126,7 +133,12 @@
   </li>
 {/snippet}
 
-{#if grants === null}
+{#if failed}
+  <div class="text-muted-foreground flex flex-col items-center gap-3 py-6 text-center text-sm">
+    <p>{t("generic.error")}</p>
+    <Button type="button" size="sm" variant="outline" class="rounded-full" onclick={() => load(accountId)}>{t("generic.tryAgain")}</Button>
+  </div>
+{:else if grants === null}
   <p class="text-muted-foreground text-sm">{t("generic.loading")}</p>
 {:else}
   <ul
