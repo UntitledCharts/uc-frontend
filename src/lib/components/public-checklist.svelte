@@ -2,28 +2,32 @@
   import { t } from "$lib/i18n.svelte.js";
   import Checklist from "./checklist.svelte";
 
-  // Going public needs a saved audio preview, ticked automatically. Staff with the chart.visibility
-  // permission can tick force to go ahead without one.
+  // difficulty and preview tick themselves, force only skips the preview, a notice is quoted under its line
   let {
     complete = $bindable(false),
     invalid = false,
     previewMissing = false,
+    difficultyMissing = false,
+    notice = null,
     canForce = false,
     force = $bindable(false),
   }: {
     complete?: boolean;
     invalid?: boolean;
     previewMissing?: boolean;
+    difficultyMissing?: boolean;
+    notice?: string | null;
     canForce?: boolean;
     force?: boolean;
   } = $props();
 
-  const items = [
+  const statements = [
     "visibility.confirmNotWip",
     "visibility.confirmNotJoke",
     "visibility.confirmNotOfficial",
     "visibility.confirmJacket",
     "visibility.confirmTitle",
+    "visibility.confirmNoTagsInTitle",
     "visibility.confirmBpm",
   ];
   let ticked = $state(false);
@@ -33,7 +37,7 @@
   const previewBlocked = $derived(previewMissing && !(canForce && force));
 
   $effect(() => {
-    complete = ticked && !previewBlocked;
+    complete = ticked && !previewBlocked && !difficultyMissing;
   });
 
   export function focusFirst() {
@@ -47,9 +51,18 @@
   {invalid}
   title={t("visibility.checklistTitle")}
   hint={t("visibility.checklistHint")}
-  items={items.map((key) => t(key))}
+  items={[
+    ...(notice ? [{ label: t("visibility.confirmNotice"), quote: notice }] : []),
+    ...statements.map((key) => t(key)),
+  ]}
   required={t("generic.confirmRequired")}
   locked={[
+    {
+      label: t("visibility.confirmDifficulty"),
+      checked: !difficultyMissing,
+      failing: difficultyMissing,
+      note: difficultyMissing ? t("edit.difficultyRequired") : undefined,
+    },
     {
       label: t("visibility.confirmPreview"),
       checked: !previewMissing,

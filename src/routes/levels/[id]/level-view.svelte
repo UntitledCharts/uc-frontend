@@ -42,6 +42,8 @@
     chartFileProxyUrl,
     profileUrl,
     DEFAULT_AVATAR,
+    chartLabels,
+    isStaffPick,
     type LeaderboardType,
     type ScoreEntry,
     type Comment,
@@ -68,6 +70,7 @@
   const chart = $derived(data.chart);
   const songBpm = $derived(parseDescriptionMeta(chart.description).bpm);
   const charterName = $derived(chart.chart_design.replace(/:[a-zA-Z0-9_]+:/g, "").trim());
+  const labels = $derived(chartLabels(chart));
 
   // tint the page with the cover's main colour
   let ambient = $state<Ambient | null>(null);
@@ -264,7 +267,7 @@
         <div class="w-full min-w-0 flex-1 space-y-2">
           <div class="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
             <LevelBadge level={chart.rating} />
-            {#if chart.staff_pick}
+            {#if isStaffPick(chart)}
               <span
                 class="inline-flex items-center gap-1 rounded-md border border-amber-400/40 bg-amber-400/15 px-2 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-300"
               >
@@ -399,11 +402,21 @@
           {:else}
             <p class="text-muted-foreground text-sm">{t("levelDetail.noDescription")}</p>
           {/if}
-          {#if chart.tags.length}
+          {#if labels.length}
             <div class="flex flex-wrap gap-1.5">
-              {#each chart.tags as tag (tag)}
-                <span class="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs">#{tag}</span>
+              {#each labels as label (label.key)}
+                <span class="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs" title={label.title}>{label.text}</span>
               {/each}
+            </div>
+          {/if}
+          {#if chart.custom_tags.length}
+            <div class="space-y-2">
+              <h3 class="text-sm font-semibold tracking-tight">{t("generic.customTags")}</h3>
+              <div class="flex flex-wrap gap-1.5">
+                {#each chart.custom_tags as tag, i (i)}
+                  <span class="text-muted-foreground rounded-md border border-dashed px-2 py-0.5 text-xs">{tag}</span>
+                {/each}
+              </div>
             </div>
           {/if}
         </div>

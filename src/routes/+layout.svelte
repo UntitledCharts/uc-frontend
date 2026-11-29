@@ -4,6 +4,7 @@
 	import LoginModal from "$lib/components/login-modal.svelte";
 	import SessionExpiredNotice from "$lib/components/session-expired-notice.svelte";
 	import AuthorCard from "$lib/components/author-card.svelte";
+	import BadgePopover from "$lib/components/badge-popover.svelte";
 	import ExternalLinkDialog from "$lib/components/external-link-dialog.svelte";
 	import { onMount, untrack } from "svelte";
 	import { session } from "$lib/state/session.svelte";
@@ -11,6 +12,7 @@
 	import { loadPrefs } from "$lib/state/preferences.svelte.js";
 	import { useMessages } from "$lib/i18n.svelte.js";
 	import { useSiteAssets } from "$lib/state/site-assets.svelte.js";
+	import { useOfficialTags } from "$lib/state/official-tags.svelte.js";
 	import { afterNavigate, beforeNavigate } from "$app/navigation";
 	import { setPendingNavigation } from "$lib/load-failure.js";
 	import { dev } from "$app/environment";
@@ -26,10 +28,12 @@
 	$effect.pre(() => {
 		useMessages(data.lang, data.messages);
 		useSiteAssets(data.defaultBanner);
+		useOfficialTags(data.officialTags);
 	});
 	untrack(() => {
 		useMessages(data.lang, data.messages);
 		useSiteAssets(data.defaultBanner);
+		useOfficialTags(data.officialTags);
 	});
 
 	// the ad script waits for the session, so mods and admins never load it
@@ -58,7 +62,8 @@
 
 <ModeWatcher defaultMode="dark" />
 
-<div class="pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+<!-- every page's footer is its last child, so it sits at the bottom of short pages -->
+<div class="flex min-h-svh flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] *:w-full md:pb-0">
 	{@render children()}
 </div>
 
@@ -69,5 +74,7 @@
 <SessionExpiredNotice />
 
 <AuthorCard />
+
+<BadgePopover />
 
 <ExternalLinkDialog />

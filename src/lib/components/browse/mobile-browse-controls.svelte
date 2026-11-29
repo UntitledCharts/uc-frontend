@@ -1,8 +1,9 @@
 <script lang="ts">
   import { t } from "$lib/i18n.svelte.js";
   import Select from "$lib/components/select.svelte";
+  import TagFilter from "$lib/components/tag-filter.svelte";
   import { cn } from "$lib/utils.js";
-  import { searchTypes, browseSortOptions, orderOptions, activeFilterCount, type Filters } from "$lib/data/index.js";
+  import { searchTypes, browseSortOptions, orderOptions, activeFilterCount, difficultyOptions, type Filters } from "$lib/data/index.js";
   import { RiSearchLine, RiCloseLine, RiEqualizerLine, RiStarFill, RiArrowDownSLine, RiHeart3Fill } from "$lib/icons.js";
   import { session } from "$lib/state/session.svelte";
 
@@ -20,6 +21,7 @@
   const isAdvanced = $derived(filters.searchType === "advanced");
   // staff picks has its own chip, so only count the advanced fields here
   const advancedCount = $derived(activeFilterCount(filters) - (filters.staffPick ? 1 : 0));
+  const difficulties = $derived(difficultyOptions(t("generic.any")));
 
   const inputClass =
     "bg-card focus-visible:ring-ring/50 h-10 w-full rounded-xl border px-3 text-sm outline-none focus-visible:ring-2";
@@ -128,10 +130,13 @@
       <span class="text-muted-foreground text-xs">{t("browse.charterHandle")}</span>
       <input type="text" inputmode="numeric" placeholder="78302" bind:value={filters.authorHandle} class={inputClass} />
     </label>
-    <label class="space-y-1">
-      <span class="text-muted-foreground text-xs">{t("generic.tags")}</span>
-      <input type="text" placeholder={t("generic.commaSeparatedTags")} bind:value={filters.tags} class={inputClass} />
-    </label>
+    <div class="min-w-0 space-y-1">
+      <span class="text-muted-foreground block text-xs">{t("generic.difficulty")}</span>
+      <Select bind:value={filters.difficulty} options={difficulties} ariaLabel={t("generic.difficulty")} class="w-full" />
+    </div>
+    <div class="col-span-2">
+      <TagFilter bind:filter={filters.tagFilter} />
+    </div>
     <label class="col-span-2 space-y-1">
       <span class="text-muted-foreground text-xs">{t("browse.titleIncludes")}</span>
       <input type="text" placeholder={t("browse.titlePlaceholder")} bind:value={filters.titleIncludes} class={inputClass} />

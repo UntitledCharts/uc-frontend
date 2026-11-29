@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from "$lib/i18n.svelte.js";
   import type { Chart } from "$lib/data/index.js";
-  import { compact, relativeTime, coverUrl, previewProxyUrl, chartDate, fullDate } from "$lib/data/index.js";
+  import { compact, relativeTime, coverUrl, previewProxyUrl, chartDate, fullDate, isStaffPick } from "$lib/data/index.js";
   import { hoverCard } from "$lib/state/author-card.svelte.js";
   import CoverArt from "./cover-art.svelte";
   import LevelBadge from "./level-badge.svelte";
@@ -45,7 +45,7 @@
     <LevelBadge level={chart.rating} size="sm" onImage class="absolute top-1.5 left-1.5" />
   </div>
 
-  {#if chart.staff_pick}
+  {#if isStaffPick(chart)}
     <span
       title={t("generic.staff")}
       class="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold text-amber-950"

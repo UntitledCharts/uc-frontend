@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Chart } from "$lib/data/index.js";
-  import { compact, coverUrl, backgroundUrl } from "$lib/data/index.js";
+  import { compact, coverUrl, backgroundUrl, isStaffPick } from "$lib/data/index.js";
   import CoverArt from "./cover-art.svelte";
   import LevelBadge from "./level-badge.svelte";
   import FormattedText from "./formatted-text.svelte";
@@ -46,10 +46,10 @@
   <span
     class={cn(
       "inline-flex min-w-0 items-center gap-1 truncate rounded-full px-2 py-0.5 text-[10px] font-bold",
-      chart.staff_pick ? "bg-amber-400 text-amber-950" : "bg-muted text-muted-foreground",
+      isStaffPick(chart) ? "bg-amber-400 text-amber-950" : "bg-muted text-muted-foreground",
     )}
   >
-    {#if chart.staff_pick}<RiStarFill class="size-2.5" /> {t("generic.staff")}{:else}{statusLabel}{/if}
+    {#if isStaffPick(chart)}<RiStarFill class="size-2.5" /> {t("generic.staff")}{:else}{statusLabel}{/if}
   </span>
 {/snippet}
 

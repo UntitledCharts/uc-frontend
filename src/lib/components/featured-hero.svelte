@@ -1,7 +1,7 @@
 <script lang="ts">
   import { segments, t } from "$lib/i18n.svelte.js";
   import type { Chart } from "$lib/data/index.js";
-  import { compact, coverUrl } from "$lib/data/index.js";
+  import { compact, coverUrl, chartLabels } from "$lib/data/index.js";
   import { hoverCard } from "$lib/state/author-card.svelte.js";
   import CoverArt from "./cover-art.svelte";
   import LevelBadge from "./level-badge.svelte";
@@ -75,6 +75,7 @@
     <Carousel.Root setApi={(a) => (api = a)} opts={{ loop: true }} class="w-full">
       <Carousel.Content class="ms-0">
         {#each charts as current, i (current.id)}
+          {@const labels = chartLabels(current)}
           <Carousel.Item class="ps-0">
             <div class="flex flex-col gap-6 p-4 sm:flex-row sm:items-stretch sm:gap-8 sm:p-6">
               <a
@@ -132,11 +133,11 @@
                   {/if}
                 </div>
 
-                {#if current.tags.length}
+                {#if labels.length}
                   <div class="hidden flex-wrap gap-1.5 sm:flex">
-                    {#each current.tags.slice(0, 4) as tag (tag)}
-                      <span class="bg-background/40 text-featured-foreground/70 rounded px-1.5 py-0.5 text-[11px]"
-                        >#{tag}</span
+                    {#each labels.slice(0, 4) as label (label.key)}
+                      <span class="bg-background/40 text-featured-foreground/70 rounded px-1.5 py-0.5 text-[11px]" title={label.title}
+                        >{label.text}</span
                       >
                     {/each}
                   </div>

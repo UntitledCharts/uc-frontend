@@ -298,7 +298,7 @@
         <EmojiTextarea
           bind:value={description}
           rows={4}
-          maxlength={2000}
+          maxlength={limits.text.account_description}
           placeholder={t("settings.bioPlaceholder")}
           class="bg-card focus-visible:ring-ring/50 w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus-visible:ring-2"
         />

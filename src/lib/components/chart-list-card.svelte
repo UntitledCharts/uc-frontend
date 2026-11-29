@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from "$lib/i18n.svelte.js";
   import type { Chart } from "$lib/data/index.js";
-  import { compact, parseDescriptionMeta, coverUrl, previewProxyUrl } from "$lib/data/index.js";
+  import { compact, parseDescriptionMeta, coverUrl, previewProxyUrl, chartLabels, isStaffPick } from "$lib/data/index.js";
   import { hoverCard } from "$lib/state/author-card.svelte.js";
   import CoverArt from "./cover-art.svelte";
   import LevelBadge from "./level-badge.svelte";
@@ -15,7 +15,8 @@
 
   const cover = $derived(coverUrl(chart));
   const meta = $derived(parseDescriptionMeta(chart.description));
-  const hasExtra = $derived(chart.tags.length > 0 || !!(meta.bpm || meta.notes || meta.combo));
+  const labels = $derived(chartLabels(chart));
+  const hasExtra = $derived(labels.length > 0 || !!(meta.bpm || meta.notes || meta.combo));
 
   let expanded = $state(false);
 
@@ -49,7 +50,7 @@
             ><FormattedText text={chart.title} /></a
           >
         </h3>
-        {#if chart.staff_pick}
+        {#if isStaffPick(chart)}
           <span class="mt-0.5 inline-flex shrink-0 items-center rounded-full bg-amber-400 p-1 text-amber-950" title={t("generic.staff")}>
             <RiStarFill class="size-2.5" />
           </span>
@@ -102,10 +103,10 @@
           </div>
         {/if}
 
-        {#if chart.tags.length}
+        {#if labels.length}
           <div class="flex flex-wrap gap-1.5">
-            {#each chart.tags.slice(0, 5) as tag (tag)}
-              <span class="bg-muted/70 text-muted-foreground rounded-full px-2 py-0.5 text-[10px]">#{tag}</span>
+            {#each labels.slice(0, 5) as label (label.key)}
+              <span class="bg-muted/70 text-muted-foreground rounded-full px-2 py-0.5 text-[10px]" title={label.title}>{label.text}</span>
             {/each}
           </div>
         {/if}

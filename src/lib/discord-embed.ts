@@ -1,5 +1,5 @@
 import type { Account, Chart } from "$lib/data/index.js";
-import { coverUrl, profileUrl, bannerUrl, parseDescriptionMeta } from "$lib/data/index.js";
+import { coverUrl, profileUrl, bannerUrl, parseDescriptionMeta, isStaffPick } from "$lib/data/index.js";
 import { CDN_URL, sonolusOpenUrl } from "$lib/config.js";
 
 // Discord component embeds: https://docs.discord.com/developers/link-previews/component-embeds
@@ -88,7 +88,7 @@ function buildLevelEmbed(chart: Chart, origin: string, descriptionLength: number
     `❤️ ${plural(chart.like_count, "like", "likes")}`,
     `💬 ${plural(chart.comment_count, "comment", "comments")}`,
     bpm ? `**${bpm}** BPM` : null,
-    chart.staff_pick ? "✨ **Staff Pick**" : null,
+    isStaffPick(chart) ? "✨ **Staff Pick**" : null,
   ].filter(Boolean);
 
   const cover = media(coverUrl(chart), origin);

@@ -21,6 +21,8 @@
     fieldsToQuery,
     fieldsToApiParams,
     activeFilterCount,
+    emptyTagFilter,
+    STAFF_PICK_TIER,
     type Chart,
     type ChartFilterFields,
     type ChartParams,
@@ -53,7 +55,8 @@
       titleIncludes: "",
       descriptionIncludes: "",
       artistsIncludes: "",
-      tags: "",
+      difficulty: "",
+      tagFilter: emptyTagFilter(),
     };
     fieldsFromQuery(p, fields);
     const status = p.get("status");
@@ -118,7 +121,7 @@
       page: dashPage - 1,
       ...fieldsToApiParams(fields),
     };
-    if (fields.staffPick) params.staff_pick = true;
+    if (fields.staffPick) params.chart_tier = STAFF_PICK_TIER;
     if (q) params.meta_includes = q;
     if (!loggedIn || !key) {
       myCharts = [];
@@ -139,7 +142,7 @@
 
 <Seo title={t("generic.dashboard")} metaTitle="Dashboard" image={ogSiteUrl("Dashboard", "Charts you've uploaded")} />
 
-<main class="mx-auto max-w-5xl space-y-8 px-4 py-6 sm:space-y-10 sm:px-6 sm:py-8">
+<main class="mx-auto max-w-6xl space-y-8 px-4 py-6 sm:space-y-10 sm:px-6 sm:py-8">
   <section class="flex items-center gap-4">
     <CoverArt
       id={user?.username ?? "guest"}

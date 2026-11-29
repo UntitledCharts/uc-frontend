@@ -59,6 +59,7 @@
     const after = value.slice(to);
     const code = `:${name}:`;
     const spaced = (before && !/\s$/.test(before) ? " " : "") + code + (after.startsWith(" ") ? "" : " ");
+    if (maxlength !== undefined && before.length + spaced.length + after.length > maxlength) return;
     value = before + spaced + after;
     const pos = before.length + spaced.length;
     requestAnimationFrame(() => {

@@ -1,11 +1,13 @@
 <script lang="ts">
   import { t } from "$lib/i18n.svelte.js";
   import Select from "$lib/components/select.svelte";
+  import TagFilter from "$lib/components/tag-filter.svelte";
   import { cn } from "$lib/utils.js";
   import {
     searchTypes,
     browseSortOptions,
     orderOptions,
+    difficultyOptions,
     type Filters,
   } from "$lib/data/index.js";
   import { RiStarFill, RiEqualizerLine, RiHeart3Fill } from "$lib/icons.js";
@@ -15,6 +17,7 @@
 
   const showSort = $derived(filters.searchType !== "random" && filters.searchType !== "newest");
   const isAdvanced = $derived(filters.searchType === "advanced");
+  const difficulties = $derived(difficultyOptions(t("generic.any")));
 
   const inputClass =
     "bg-card focus-visible:ring-ring/50 h-10 w-full rounded-xl border px-3 text-sm outline-none focus-visible:ring-2";
@@ -109,10 +112,13 @@
         <span class="text-muted-foreground text-xs">{t("browse.descriptionIncludes")}</span>
         <input type="text" placeholder={t("browse.descriptionPlaceholder")} bind:value={filters.descriptionIncludes} class={inputClass} />
       </label>
-      <label class="space-y-1 sm:col-span-2 lg:col-span-3">
-        <span class="text-muted-foreground text-xs">{t("generic.tags")}</span>
-        <input type="text" placeholder={t("generic.commaSeparatedTags")} bind:value={filters.tags} class={inputClass} />
-      </label>
+      <div class="space-y-1">
+        <span class="text-muted-foreground block text-xs">{t("generic.difficulty")}</span>
+        <Select bind:value={filters.difficulty} options={difficulties} ariaLabel={t("generic.difficulty")} class="w-full" />
+      </div>
+      <div class="sm:col-span-2 lg:col-span-3">
+        <TagFilter bind:filter={filters.tagFilter} />
+      </div>
     </div>
   {/if}
 </div>

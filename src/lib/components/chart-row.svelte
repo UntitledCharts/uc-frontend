@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from "$lib/i18n.svelte.js";
   import type { Chart } from "$lib/data/index.js";
-  import { compact, relativeTime, coverUrl, previewProxyUrl, chartDate, fullDate } from "$lib/data/index.js";
+  import { compact, relativeTime, coverUrl, previewProxyUrl, chartDate, fullDate, chartLabels, isStaffPick } from "$lib/data/index.js";
   import { hoverCard } from "$lib/state/author-card.svelte.js";
   import CoverArt from "./cover-art.svelte";
   import LevelBadge from "./level-badge.svelte";
@@ -34,7 +34,7 @@
           ><FormattedText text={chart.title} /></a
         >
       </h3>
-      {#if chart.staff_pick}
+      {#if isStaffPick(chart)}
         <span
           class="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-amber-950"
         >
@@ -53,8 +53,8 @@
 
     <div class="flex flex-wrap items-center gap-1.5">
       <LevelBadge level={chart.rating} size="sm" />
-      {#each chart.tags.slice(0, 3) as tag (tag)}
-        <span class="bg-muted/70 text-muted-foreground rounded-full px-2 py-0.5 text-[10px]">#{tag}</span>
+      {#each chartLabels(chart).slice(0, 3) as label (label.key)}
+        <span class="bg-muted/70 text-muted-foreground rounded-full px-2 py-0.5 text-[10px]" title={label.title}>{label.text}</span>
       {/each}
     </div>
   </div>

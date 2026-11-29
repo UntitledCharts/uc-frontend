@@ -147,20 +147,8 @@ const FILE_LABELS: Record<FileKind, string> = {
   avatar: "settings.profilePicture",
   banner: "settings.background",
 };
-const TEXT_LABELS: Record<string, string> = {
-  title: "generic.title",
-  artists: "generic.artists",
-  author: "generic.charter",
-  description: "generic.description",
-  rating: "generic.rating",
-  tag: "generic.tags",
-  content: "levelDetail.comment",
-};
-
-// Wording for the errors a chart, profile or comment form can expect from the API, mostly for files that got
-// past the browser's own checks. `kind` names the file when the API doesn't (profile images); anything else
-// keeps the generic message for its status.
-export function formFailure(res: Failure, options: { kind?: FileKind; minSeconds?: number } = {}): string {
+// only errors the browser can't rule out first, `kind` names the file when the api doesn't (profile images)
+export function formFailure(res: Failure, options: { kind?: FileKind } = {}): string {
   const params = res.params ?? {};
   const field = typeof params.field === "string" ? params.field : "";
   const kind = FIELD_KINDS[field] ?? options.kind;
@@ -169,10 +157,12 @@ export function formFailure(res: Failure, options: { kind?: FileKind; minSeconds
   switch (res.code) {
     case "error.chart.too_short":
       return t("files.chartTooShort", [formatTime(number(params.seconds)), String(params.min_seconds ?? "")]);
-    case "error.file.audio_too_short": {
-      const min = params.min_seconds;
-      return t("upload.audioTooShort", [typeof min === "number" ? min : (options.minSeconds ?? 0)]);
-    }
+    // the browser can't always read a song's length
+    case "error.file.audio_too_short":
+      return t("upload.audioTooShort", [String(params.min_seconds ?? "")]);
+    case "error.file.preview_too_long":
+      return t("upload.previewTooLong", [String(params.max_seconds ?? "")]);
+    // cropped profile images are re-encoded, so they can outgrow the file they came from
     case "error.file.too_large":
       return kind ? t("upload.fileTooLarge", [label, formatBytes(number(params.limit))]) : res.error;
     case "error.file.invalid_image_type":
@@ -201,16 +191,6 @@ export function formFailure(res: Failure, options: { kind?: FileKind; minSeconds
       return t("files.conversionTooLarge");
     case "error.chart.conversion_busy":
       return t("files.conversionBusy");
-    case "error.chart.field_required":
-      return TEXT_LABELS[field] ? t("generic.required", [t(TEXT_LABELS[field])]) : res.error;
-    case "error.text.too_long":
-      return TEXT_LABELS[field] ? t("generic.textTooLong", [t(TEXT_LABELS[field]), number(params.limit)]) : res.error;
-    case "error.text.too_many_tags":
-      return t("upload.tooManyTags", [String(params.limit)]);
-    case "error.chart.rating_out_of_range":
-      return params.min !== undefined && params.max !== undefined
-        ? t("upload.ratingRange", [String(params.min), String(params.max)])
-        : res.error;
     default:
       return res.error;
   }

@@ -13,13 +13,18 @@
     "notifications": "Notifications",
     "cancel": "Cancel",
     "charts": "Charts",
+    "users": "Users",
+    "account": "Account",
+    "permissions": "Permissions",
     "staffPicks": "Staff picks",
     "staffPick": "Staff Pick",
     "order": "Order",
     "rating": "Rating",
+    "difficulty": "Difficulty",
     "likes": "Likes",
     "tags": "Tags",
     "commaSeparatedTags": "Comma-separated tags",
+    "customTags": "Custom Tags",
     "newest": "Newest",
     "charter": "Charter",
     "share": "Share",
@@ -47,6 +52,8 @@
     "by": "by {1}",
     "levelShort": "Lv",
     "apply": "Apply",
+    "open": "Open",
+    "send": "Send",
     "zoom": "Zoom",
     "close": "Close",
     "insertEmoji": "Insert emoji",
@@ -61,6 +68,8 @@
     "filters": "Filters",
     "sort": "Sort",
     "all": "All",
+    "any": "Any",
+    "none": "None",
     "public": "Public",
     "unlisted": "Unlisted",
     "private": "Private",
@@ -69,11 +78,14 @@
     "reset": "Reset",
     "remove": "Remove",
     "removing": "Removing...",
+    "removeItem": "Remove {1}",
     "clear": "Clear",
     "grid": "Grid",
     "list": "List",
     "gridView": "Grid view",
     "listView": "List view",
+    "simple": "Simple",
+    "advanced": "Advanced",
     "replace": "Replace",
     "title": "Title",
     "artists": "Artists",
@@ -94,7 +106,6 @@
     "play": "Play",
     "posting": "Posting...",
     "confirmRequired": "Please confirm all the required notices before continuing.",
-    "textTooLong": "{1} can be up to {2} characters.",
     "readMore": "Read more",
     "readLess": "Read less",
     "back": "Back",
@@ -108,7 +119,8 @@
     "workInProgressBody": "This is a work in progress that will be implemented in the future!",
     "required": "{1} is required.",
     "pageOf": "Page {1} of {2}",
-    "cropHint": "Drag to move, use the slider to zoom"
+    "cropHint": "Drag to move, use the slider to zoom",
+    "deletedAccount": "Deleted account"
   },
   "ads": {
     "advertisement": "Advertisement"
@@ -122,11 +134,129 @@
     "unmod": "Remove moderator",
     "makeAdmin": "Make admin",
     "unadmin": "Remove admin",
-    "confirm": "{1}: {2}?"
+    "confirm": "{1}: {2}?",
+    "dashboard": "Staff dashboard",
+    "openChart": "Open a chart",
+    "openChartHint": "Paste a chart ID or link.",
+    "chartIdPlaceholder": "UnCh-... or a chart link",
+    "invalidChartId": "That isn't a chart ID or link.",
+    "reviewQueue": "Review queue",
+    "reviewQueueHint": "Public charts that need review; oldest first.",
+    "queueEmpty": "Nothing left to review. Yay!",
+    "viewChartPage": "View chart page",
+    "openInDashboard": "Open in staff dashboard",
+    "revisionShort": "Rev. {1}",
+    "revision": "Revision {1}",
+    "current": "Current",
+    "changed": "Changed",
+    "firstUpload": "First upload",
+    "noReviews": "No reviews yet.",
+    "history": "History",
+    "review": "Review",
+    "reviewHint": "Create a review for the current revision ({1}). When the charter changes the files, title, artists, level, difficulty or tags, this chart will return to the review queue with a new revision. Add a note about any disciplinary actions taken (like a chart deletion or an unlist/private) even if a charter requested it themselves (just say like \"Change requested by chart author.\").",
+    "reviewNote": "Note",
+    "markReviewed": "Mark as reviewed",
+    "updateReview": "Update review",
+    "removeReview": "Remove review",
+    "reviewedByYou": "You reviewed this revision.",
+    "nextInQueue": "Next in queue",
+    "notPublic": "Only public charts can be reviewed.",
+    "ownReview": "You can't review your own charts or charts you collaborate on.",
+    "detailsHint": "Staff edits won't update the revision number.",
+    "reviewedEvent": "Reviewed this revision",
+    "visibilityChanged": "Changed visibility from {1} to {2}",
+    "noticeSet": "Wrote a moderator notice",
+    "noticeRemoved": "Removed the moderator notice",
+    "scheduleSet": "Scheduled the release for {1}",
+    "scheduleMoved": "Moved the release from {1} to {2}",
+    "scheduleCancelled": "Cancelled the scheduled release",
+    "scheduledRelease": "Went public due to a scheduled release",
+    "adminKey": "Admin key",
+    "openUser": "Open a user",
+    "openUserHint": "Paste a handle, account ID or profile link.",
+    "accountPlaceholder": "Handle, account ID or profile link",
+    "invalidAccount": "That isn't a handle, account ID or profile link.",
+    "notFound": "This account was not found.",
+    "selfTarget": "You can't do this to your own account.",
+    "outranked": "You can only do this to accounts with less permissions than you.",
+    "joined": "Joined {1}",
+    "banned": "Banned",
+    "pendingDeletion": "Pending deletion",
+    "moderation": "Moderation",
+    "banTitle": "Ban {1}?",
+    "banBody": "They will be signed out and lose all access until they're unbanned. They will be removed from any collaborations they have.",
+    "banDelete": "Also schedule their account and everything they uploaded for deletion",
+    "unbanTitle": "Unban {1}?",
+    "unbanBody": "This also cancels any scheduled deletions they may have, and adds them back to their collaborations.",
+    "typeToConfirm": "Type {1} to confirm.",
+    "permissions": "Staff permissions",
+    "permissionsHint": "You can only grant or revoke permissions that you also have.",
+    "badges": "Badges",
+    "sendNotification": "Send a notification",
+    "notificationContent": "Message",
+    "notificationSent": "Notification sent.",
+    "allChartsHint": "Includes unlisted and private charts.",
+    "noCharts": "No charts found.",
+    "noComments": "No comments found.",
+    "records": "Leaderboard records",
+    "noRecords": "No records found.",
+    "deleteRecord": "Delete record",
+    "deleteRecordTitle": "Delete this leaderboard record?",
+    "deleted": "Deleted",
+    "deletedAt": "This chart was deleted {1}.",
+    "restore": "Restore chart",
+    "staffActions": "Staff actions",
+    "aboutAccount": "Actions to this account",
+    "byAccount": "Actions by this account",
+    "log": "Staff log",
+    "logHint": "All staff actions.",
+    "noActions": "No staff actions.",
+    "actor": "Done by",
+    "action": "Action",
+    "targetType": "Target type",
+    "targetId": "Target ID",
+    "since": "From",
+    "until": "Until",
+    "actions": {
+      "visibility_change": "Changed visibility",
+      "schedule_change": "Changed scheduled release",
+      "notice": "Changed moderator notice",
+      "chart_tier": "Changed staff pick",
+      "edit_metadata": "Edited chart details",
+      "review": "Reviewed chart",
+      "unreview": "Removed review",
+      "delete": "Deleted chart",
+      "undelete": "Restored chart",
+      "chart_purge": "Hard deleted chart",
+      "comment_delete": "Deleted comment",
+      "leaderboard_delete": "Deleted record",
+      "ban": "Changed ban",
+      "account_delete": "Deleted account",
+      "permission_grant": "Granted permission",
+      "permission_revoke": "Revoked permission",
+      "badge_grant": "Gave badge",
+      "badge_revoke": "Removed badge"
+    },
+    "targets": {
+      "chart": "Chart",
+      "comment": "Comment",
+      "record": "Record"
+    },
+    "roles": "Roles",
+    "includedBy": "Included with {1}",
+    "noBadges": "No badges.",
+    "elevated": "Elevated Users",
+    "elevatedHint": "Every user with elevated permissions.",
+    "noElevated": "No elevated accounts.",
+    "hardDelete": "Hard delete immediately. Cannot be restored.",
+    "hardDeleteTitle": "Hard delete {1} immediately?",
+    "hardDeleteBody": "This immediately deletes their account and all data and files (cannot be restored).",
+    "hardDeleteConfirm": "Delete now"
   },
   "deleteChart": {
     "title": "Delete this chart?",
     "body": "The chart, replays and comments will be deleted. This can't be undone.",
+    "staffBody": "The chart, replays, and comments will be deleted. This can be undone for a short time period only.",
     "typeToConfirm": "Type {1} to confirm"
   },
   "externalLink": {
@@ -141,6 +271,7 @@
     "homeAria": "UntitledCharts home",
     "primary": "Primary",
     "myProfile": "My profile",
+    "staff": "Staff",
     "profileMenu": "Profile menu",
     "openProfileMenu": "Open profile menu"
   },
@@ -201,7 +332,6 @@
   "search": {
     "random": "Random",
     "quick": "Quick",
-    "advanced": "Advanced",
     "ascending": "Ascending",
     "descending": "Descending",
     "alphabetical": "Alphabetical",
@@ -267,10 +397,102 @@
     "approveOnSonolus": "Approve the login on Sonolus."
   },
   "badges": {
-    "owner": "Owner of the platform",
-    "admin": "Administrator of the platform",
-    "mod": "Moderator of the platform",
-    "developer": "Developer of the platform"
+    "owner": {
+      "name": "Owner",
+      "description": "Owner of the platform"
+    },
+    "admin": {
+      "name": "Administrator",
+      "description": "Administrator of the platform"
+    },
+    "mod": {
+      "name": "Moderator",
+      "description": "Moderator of the platform"
+    },
+    "developer": {
+      "name": "Developer",
+      "description": "Developer of the platform"
+    },
+    "translator": {
+      "name": "Translator",
+      "description": "A translator for the platform"
+    }
+  },
+  "permissions": {
+    "role_superadmin": "Grants every staff permission.",
+    "role_admin": "Grants administrator permissions.",
+    "role_mod": "Grants moderator permissions.",
+    "chart_visibility": "Change any chart's visibility, publish without a preview, and leave moderator notices.",
+    "chart_delete": "Delete any chart.",
+    "chart_restore": "Restore deleted charts.",
+    "chart_hard_delete": "Hard delete charts immediately (unrestorable).",
+    "chart_view_hidden": "See private and deleted charts.",
+    "chart_tier": "Modify chart tiers and nominate for spotlight.",
+    "chart_review": "Review charts and see their revision history.",
+    "chart_metadata": "Edit any chart's metadata.",
+    "comment_delete": "Delete any comment and read deleted comments.",
+    "leaderboard_delete": "Delete leaderboard records.",
+    "notification_send": "Send notifications to accounts.",
+    "account_ban": "Ban and unban accounts.",
+    "account_delete": "Schedule an account for deletion when banning it.",
+    "staff_manage": "Grant and revoke staff permissions.",
+    "badge_manage": "Grant and remove user badges.",
+    "staff_log": "View staff action log.",
+    "account_hard_delete": "Hard delete accounts immediately (unrestorable)."
+  },
+  "tags": {
+    "epilepsy_warning": {
+      "name": "Epilepsy",
+      "description": "Has flashing lights or fast-moving effects that may affect people with photosensitive epilepsy."
+    },
+    "multi_finger": {
+      "name": "Multi-Finger Recommended",
+      "description": "Best played with more than two fingers, but can be played with two fingers or less."
+    },
+    "fingers_3": {
+      "name": "3 Fingers",
+      "description": "Made to be played with three fingers."
+    },
+    "fingers_4": {
+      "name": "4 Fingers",
+      "description": "Made to be played with four fingers."
+    },
+    "fingers_5": {
+      "name": "5 Fingers",
+      "description": "Made to be played with five fingers."
+    },
+    "fingers_6_plus": {
+      "name": "6+ Fingers",
+      "description": "Made to be played with six or more fingers."
+    },
+    "gimmick": {
+      "name": "Gimmick",
+      "description": "Uses visual tricks or unusual note effects."
+    },
+    "showcase": {
+      "name": "Showcase Chart",
+      "description": "Made to show off visuals or effects more than to be played."
+    },
+    "stamina": {
+      "name": "Stamina Chart",
+      "description": "Long stretches of fast/dense notes that test stamina and endurance."
+    },
+    "crosshand": {
+      "name": "Crosshand",
+      "description": "Includes sections that are meant to use crosshand techniques."
+    },
+    "long": {
+      "name": "Long Chart",
+      "description": "Charts that are over 3 minutes long."
+    },
+    "short": {
+      "name": "Short Chart",
+      "description": "Charts that are under 1 minute long."
+    },
+    "dynamic_stages": {
+      "name": "Dynamic Stages",
+      "description": "Charts that use dynamic stage features (such as stage changes or camera changes)."
+    }
   },
   "error": {
     "notFound": "URL not found. You may not have access, or need to login.",
@@ -392,7 +614,18 @@
     "searchPlaceholder": "Search charts, songs, charters...",
     "titlePlaceholder": "Search in titles...",
     "artistsPlaceholder": "Search in artists...",
-    "descriptionPlaceholder": "Search in descriptions..."
+    "descriptionPlaceholder": "Search in descriptions...",
+    "tagFilterMode": "Tag filter mode",
+    "tagChipsHint": "Pick a tag once to require it, again to exclude it, and once more to clear it.",
+    "tagRequired": "{1} (required)",
+    "tagExcluded": "{1} (excluded)",
+    "groupMatch": "Group match",
+    "allOf": "All of",
+    "anyOf": "Any of",
+    "includeTag": "Include",
+    "excludeTag": "Exclude",
+    "addGroup": "Add group",
+    "removeGroup": "Remove group"
   },
   "replay": {
     "pageTitle": "Replay of {1}",
@@ -417,6 +650,7 @@
     "releaseTime": "Release time",
     "scheduleInPast": "Pick a release time in the future.",
     "previewRequired": "A preview is required.",
+    "difficultyRequired": "A difficulty is required.",
     "forceWithoutPreview": "Force public without preview (staff)",
     "deleteBackgroundTitle": "Delete background image?",
     "deleteBody": "Deletions will be applied when you save. You can upload a new one at any time.",
@@ -424,8 +658,8 @@
     "appliedOnSave": "Will be applied when you save"
   },
   "upload": {
-    "tooManyTags": "Use at most {1} tags.",
-    "tagTooLong": "The tag \"{1}\" is too long. Tags can be up to {2} characters.",
+    "tooManyTags": "Use at most {1} custom tags.",
+    "tagTooLong": "The custom tag \"{1}\" is too long. Custom tags can be up to {2} characters.",
     "ratingRange": "The level has to be between {1} and {2}.",
     "fileTooLarge": "{1} is too large. The limit for this file is {2}.",
     "ratingNumber": "Rating must be a number.",
@@ -439,7 +673,12 @@
     "descriptionPlaceholder": "Set a description...",
     "titlePlaceholder": "Chart title",
     "artistsPlaceholder": "Song artist(s)",
-    "charterPlaceholder": "Charter name"
+    "charterPlaceholder": "Charter name",
+    "addTag": "Add tag",
+    "difficultyHint": "Required for a public chart.",
+    "previewTooLong": "The music preview is too long. Previews can be up to {1} seconds long.",
+    "ratingWhole": "The level has to be a whole number.",
+    "ratingPrecision": "The level can have up to {1} decimal places."
   },
   "preview": {
     "scrollSpeed": "Scroll speed",
@@ -515,10 +754,16 @@
     "confirmNotOfficial": "I confirm this is not an official chart from any rhythm game, unless specifically allowed by the game developers",
     "confirmJacket": "I confirm the jacket I upload is the official jacket for the song (if the song has one)",
     "confirmTitle": "I confirm the song title I'm using is the official title for the song",
+    "confirmNoTagsInTitle": "Ensure there are no tags or difficulties in the song title - use the Tags and Custom Tags feature.",
     "confirmBpm": "I confirm that I am using proper BPMs for my chart (or my best effort)",
+    "confirmDifficulty": "This chart has a difficulty",
     "confirmPreview": "This chart has a music preview",
     "hintPUBLIC": "Shown publicly for everyone.",
     "hintUNLISTED": "Not shown anywhere, but anyone with the link can open it.",
-    "hintPRIVATE": "Only people with read permission can see it."
+    "hintPRIVATE": "Only people with read permission can see it.",
+    "notice": "Moderator notice",
+    "noticeHint": "The charter will see this when they try to make the chart public again, and they have to confirm that they've read the notice. Leave empty to remove.",
+    "noticeNotPublic": "You can't write a notice when making a chart public.",
+    "confirmNotice": "There is a notice from a moderator. Please ensure you've reviewed it and corrected as necessary."
   }
 }

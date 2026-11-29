@@ -1,4 +1,4 @@
-import { API_URL, bearer, mapAccount, onUnauthorized, profileUrl, bannerUrl } from "$lib/data/index.js";
+import { API_URL, bearer, mapAccount, onUnauthorized, profileUrl, bannerUrl, STAFF_PERMISSIONS } from "$lib/data/index.js";
 import { browser } from "$app/environment";
 import { SONOLUS_HOST } from "$lib/config.js";
 
@@ -40,6 +40,13 @@ class SessionState {
   expired = $state(false);
 
   sessionKey: string | null = null;
+
+  // the signed-in account's staff permissions, the api still checks every request
+  can = (permission: string): boolean => !!this.user?.permissions.includes(permission);
+
+  get isStaff(): boolean {
+    return !!this.user?.permissions.some((p) => STAFF_PERMISSIONS.includes(p));
+  }
 
   private loginInterval: ReturnType<typeof setInterval> | null = null;
   private loginResolve: ((value: NewSession | null) => void) | null = null;

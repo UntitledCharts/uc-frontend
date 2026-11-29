@@ -1,13 +1,15 @@
 import { t } from "$lib/i18n.svelte.js";
-import { SORT_OPTIONS, type SortBy } from "./types.js";
+import { SORT_OPTIONS, STAFF_PICK_TIER, type Difficulty, type SortBy } from "./types.js";
 import type { ChartParams } from "./api.js";
+import { isDifficulty } from "./tags.js";
+import { emptyTagFilter, tagFilterFromParam, tagFilterToParam, tagQuery, type TagFilter } from "./tag-filter.js";
 
 export type SearchType = "newest" | "random" | "quick" | "advanced";
 
 export const searchTypes: { value: SearchType; label: string }[] = [
   { value: "newest", get label() { return t("generic.newest"); } },
   { value: "quick", get label() { return t("search.quick"); } },
-  { value: "advanced", get label() { return t("search.advanced"); } },
+  { value: "advanced", get label() { return t("generic.advanced"); } },
   { value: "random", get label() { return t("search.random"); } },
 ];
 
@@ -40,7 +42,9 @@ export type ChartFilterFields = {
   titleIncludes: string;
   descriptionIncludes: string;
   artistsIncludes: string;
-  tags: string;
+  // "" matches any difficulty or none
+  difficulty: Difficulty | "";
+  tagFilter: TagFilter;
 };
 
 export type Filters = ChartFilterFields & {
@@ -50,7 +54,8 @@ export type Filters = ChartFilterFields & {
   authorHandle: string;
 };
 
-export const defaultFilters: Filters = {
+// a fresh copy each time, so the tag filter isn't shared
+export const defaultFilters = (): Filters => ({
   searchType: "newest",
   staffPick: false,
   likedByMe: false,
@@ -62,18 +67,18 @@ export const defaultFilters: Filters = {
   titleIncludes: "",
   descriptionIncludes: "",
   artistsIncludes: "",
-  tags: "",
+  difficulty: "",
+  tagFilter: emptyTagFilter(),
   authorHandle: "",
-};
+});
+const DEFAULT = defaultFilters();
 
 const isSortBy = (value: string | undefined): value is SortBy => (SORT_OPTIONS as readonly (string | undefined)[]).includes(value);
 
 const rating = (value: string | null): number | null =>
   value !== null && value.trim() !== "" && Number.isFinite(Number(value)) ? Number(value) : null;
 
-const splitTags = (tags: string) => tags.split(",").map((tag) => tag.trim()).filter(Boolean);
-
-// min/max rating, the substring filters and tags, as GET /v1/charts names them
+// min/max rating, the substring filters, difficulty and tags, as GET /v1/charts names them
 export function fieldsToApiParams(f: ChartFilterFields): ChartParams {
   const params: ChartParams = {};
   if (f.titleIncludes.trim()) params.title_includes = f.titleIncludes.trim();
@@ -81,8 +86,9 @@ export function fieldsToApiParams(f: ChartFilterFields): ChartParams {
   if (f.artistsIncludes.trim()) params.artists_includes = f.artistsIncludes.trim();
   if (f.minRating !== null) params.min_rating = Math.trunc(f.minRating);
   if (f.maxRating !== null) params.max_rating = Math.trunc(f.maxRating);
-  const tags = splitTags(f.tags);
-  if (tags.length) params.tags = tags;
+  if (f.difficulty) params.difficulty = f.difficulty;
+  const tags = tagQuery(f.tagFilter);
+  if (tags) params.tag_query = JSON.stringify(tags);
   return params;
 }
 
@@ -90,7 +96,7 @@ export function fieldsToApiParams(f: ChartFilterFields): ChartParams {
 export function filtersToApiParams(f: Filters): ChartParams {
   const params: ChartParams = {};
 
-  if (f.staffPick) params.staff_pick = true;
+  if (f.staffPick) params.chart_tier = STAFF_PICK_TIER;
   if (f.likedByMe) params.liked_by = true;
   if (f.authorHandle.trim()) params.owner_handle = f.authorHandle.trim();
 
@@ -118,7 +124,9 @@ export function fieldsFromQuery(p: URLSearchParams, f: ChartFilterFields): void 
   f.titleIncludes = p.get("title") ?? "";
   f.artistsIncludes = p.get("artists") ?? "";
   f.descriptionIncludes = p.get("description") ?? "";
-  f.tags = p.get("tags") ?? "";
+  const difficulty = p.get("difficulty");
+  f.difficulty = isDifficulty(difficulty) ? difficulty : "";
+  f.tagFilter = tagFilterFromParam(p.get("tags"));
 }
 
 export function fieldsToQuery(f: ChartFilterFields, q: URLSearchParams, withSort: boolean): void {
@@ -129,11 +137,13 @@ export function fieldsToQuery(f: ChartFilterFields, q: URLSearchParams, withSort
   if (f.titleIncludes.trim()) q.set("title", f.titleIncludes.trim());
   if (f.artistsIncludes.trim()) q.set("artists", f.artistsIncludes.trim());
   if (f.descriptionIncludes.trim()) q.set("description", f.descriptionIncludes.trim());
-  if (f.tags.trim()) q.set("tags", f.tags.trim());
+  if (f.difficulty) q.set("difficulty", f.difficulty);
+  const tags = tagFilterToParam(f.tagFilter);
+  if (tags) q.set("tags", tags);
 }
 
 export function filtersFromQuery(p: URLSearchParams): Filters {
-  const f: Filters = { ...defaultFilters };
+  const f = defaultFilters();
   fieldsFromQuery(p, f);
   if (p.get("liked") === "1") f.likedByMe = true;
   const type = p.get("type");
@@ -154,7 +164,7 @@ export function filtersFromQuery(p: URLSearchParams): Filters {
 
 export function filtersToQuery(f: Filters): URLSearchParams {
   const q = new URLSearchParams();
-  if (f.searchType !== defaultFilters.searchType) q.set("type", f.searchType);
+  if (f.searchType !== DEFAULT.searchType) q.set("type", f.searchType);
   if (f.keywords.trim()) q.set("q", f.keywords.trim());
   if (f.likedByMe) q.set("liked", "1");
   if (f.authorHandle.trim()) q.set("sonolus_handle_is", f.authorHandle.trim());
@@ -168,10 +178,10 @@ export function filtersToQuery(f: Filters): URLSearchParams {
 
 export function isDefault(f: Filters): boolean {
   return (
-    f.searchType === defaultFilters.searchType &&
+    f.searchType === DEFAULT.searchType &&
     !f.staffPick &&
     !f.likedByMe &&
-    f.sortBy === defaultFilters.sortBy &&
+    f.sortBy === DEFAULT.sortBy &&
     f.sortOrder === "desc" &&
     f.keywords.trim() === "" &&
     f.minRating === null &&
@@ -179,7 +189,8 @@ export function isDefault(f: Filters): boolean {
     f.titleIncludes === "" &&
     f.descriptionIncludes === "" &&
     f.artistsIncludes === "" &&
-    f.tags === "" &&
+    f.difficulty === "" &&
+    tagFilterToParam(f.tagFilter) === "" &&
     f.authorHandle === ""
   );
 }
@@ -188,7 +199,8 @@ export function activeFilterCount(f: ChartFilterFields & { authorHandle?: string
   let n = 0;
   if (f.staffPick) n++;
   if (f.minRating !== null || f.maxRating !== null) n++;
-  if (f.tags.trim()) n++;
+  if (f.difficulty) n++;
+  if (tagQuery(f.tagFilter)) n++;
   if (f.authorHandle?.trim()) n++;
   if (f.titleIncludes || f.descriptionIncludes || f.artistsIncludes) n++;
   return n;

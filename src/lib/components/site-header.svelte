@@ -13,6 +13,7 @@
     { key: "generic.home", href: "/" },
     { key: "generic.browse", href: "/browse" },
     ...(session.isLoggedIn ? [{ key: "generic.dashboard", href: "/dashboard" }] : []),
+    ...(session.isStaff ? [{ key: "nav.staff", href: "/staff" }] : []),
   ]);
 
   function isActive(href: string) {
@@ -25,7 +26,7 @@
   class="before:from-background before:via-background/80 sticky top-4 z-40 w-full px-4 before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:-z-10 before:h-12 before:bg-linear-to-b before:to-transparent"
 >
   <div
-    class="bg-background/70 supports-backdrop-filter:bg-background/55 mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 rounded-full border px-3 pl-5 shadow-lg backdrop-blur-xl sm:px-4 sm:pl-6"
+    class="bg-card/85 supports-backdrop-filter:bg-card/70 mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-full border px-3 pl-5 shadow-lg backdrop-blur-xl sm:px-4 sm:pl-6"
   >
     <a href="/" class="flex items-center gap-2.5" aria-label={t("nav.homeAria")}>
       <img

@@ -5,6 +5,7 @@ export { default as RiArrowLeftSLine } from "remixicon-icon/arrow-left-s-line.sv
 export { default as RiArrowRightLine } from "remixicon-icon/arrow-right-line.svelte";
 export { default as RiArrowRightSLine } from "remixicon-icon/arrow-right-s-line.svelte";
 export { default as RiArrowUpDownLine } from "remixicon-icon/arrow-up-down-line.svelte";
+export { default as RiAwardLine } from "remixicon-icon/award-line.svelte";
 export { default as RiBookmarkLine } from "remixicon-icon/bookmark-line.svelte";
 export { default as RiChat3Line } from "remixicon-icon/chat-3-line.svelte";
 export { default as RiCheckLine } from "remixicon-icon/check-line.svelte";

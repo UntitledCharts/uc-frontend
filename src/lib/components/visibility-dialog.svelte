@@ -7,20 +7,25 @@
   import PublicChecklist from "./public-checklist.svelte";
   import ReleaseTime, { toLocalInput } from "./release-time.svelte";
   import { session } from "$lib/state/session.svelte";
-  import { setChartVisibility, type ChartDetails, type Failure } from "$lib/data/index.js";
+  import { setChartVisibility, type Chart, type Failure } from "$lib/data/index.js";
   import { formatTime } from "$lib/data/format.js";
+  import { DEFAULT_LIMITS } from "$lib/data/limits.js";
+  import { formFailure } from "$lib/data/uploads.js";
+  import { cn } from "$lib/utils.js";
 
-  // Visibility and the scheduled release are saved together in one request, apart from the chart's
-  // details and files. An unlisted or private chart keeps its schedule when switched between the two.
-  type Status = ChartDetails["status"];
+  // visibility, schedule and notice save together, apart from the chart's details and files
+  type Status = Chart["status"];
+  type Change = { status: Status; scheduled_publish: string | null; notice: string | null };
   let {
     open = $bindable(false),
     chart,
+    initialStatus,
     onsaved,
   }: {
     open?: boolean;
-    chart: ChartDetails;
-    onsaved: (change: { status: Status; scheduled_publish: string | null }) => void;
+    chart: Chart & { notice?: string | null };
+    initialStatus?: Status;
+    onsaved: (change: Change) => void;
   } = $props();
 
   const options: { value: Status; label: string }[] = [
@@ -33,6 +38,7 @@
   let scheduled = $state(false);
   let releaseAt = $state("");
   let force = $state(false);
+  let notice = $state("");
   let confirmed = $state(false);
   let checklistInvalid = $state(false);
   let error = $state<string | null>(null);
@@ -42,7 +48,10 @@
 
   const wasPublic = $derived(chart.status === "PUBLIC");
   const wasScheduled = $derived(!wasPublic && !!chart.scheduled_publish);
-  const canForce = $derived(chart.viewer.staff_permissions.includes("chart.visibility"));
+  const canForce = $derived(session.can("chart.visibility"));
+  // staff can leave a notice on charts that aren't going public
+  const canNotice = $derived(canForce && status !== "PUBLIC");
+  const savedNotice = $derived(chart.notice ?? "");
   // a public chart can't be pulled back into a scheduled release
   const canSchedule = $derived(status !== "PUBLIC" && !wasPublic);
   const willSchedule = $derived(canSchedule && scheduled);
@@ -50,8 +59,9 @@
 
   $effect(() => {
     if (!open) return;
-    status = chart.status;
+    status = initialStatus ?? chart.status;
     scheduled = wasScheduled;
+    notice = savedNotice;
     releaseAt = toLocalInput(wasScheduled ? new Date(chart.scheduled_publish!) : new Date(Date.now() + 24 * 3600 * 1000));
     force = false;
     checklistInvalid = false;
@@ -59,7 +69,6 @@
   });
 
   function failure(res: Failure): string {
-    if (res.code === "error.chart.preview_required") return t("edit.previewRequired");
     if (res.code === "error.chart.too_short")
       return t("files.chartTooShort", [formatTime(Number(res.params?.seconds ?? 0)), String(res.params?.min_seconds ?? "")]);
     return t("dashboard.updateFailed", [res.error]);
@@ -87,7 +96,9 @@
     const key = session.sessionKey;
     if (!key) return fail(t("error.unauthorizedBody"));
     const at = publishAt();
-    if (status === chart.status && at === undefined) {
+    // undefined leaves the notice as it is
+    const newNotice = canNotice && notice.trim() !== savedNotice.trim() ? notice.trim() || null : undefined;
+    if (status === chart.status && at === undefined && newNotice === undefined) {
       open = false;
       return;
     }
@@ -99,11 +110,16 @@
       return;
     }
     saving = true;
-    const res = await setChartVisibility(key, chart.id, status, canForce && force, at);
+    const res = await setChartVisibility(key, chart.id, status, canForce && force, at, newNotice);
     saving = false;
     if (!res.ok) return fail(failure(res));
     const kept = status === "PUBLIC" ? null : chart.scheduled_publish;
-    onsaved({ status, scheduled_publish: at === undefined ? kept : (at?.toISOString() ?? null) });
+    onsaved({
+      status,
+      scheduled_publish: at === undefined ? kept : (at?.toISOString() ?? null),
+      // going public clears the notice
+      notice: status === "PUBLIC" ? null : newNotice === undefined ? (chart.notice ?? null) : newNotice,
+    });
     open = false;
   }
 </script>
@@ -132,6 +148,20 @@
       </label>
       {#if scheduled}<ReleaseTime bind:value={releaseAt} />{/if}
     {/if}
+    {#if canForce}
+      <!-- public charts can't carry a notice, so the field locks while public is picked -->
+      <label class={cn("block space-y-1.5", !canNotice && "opacity-60")}>
+        <span class="text-sm font-medium">{t("visibility.notice")} <span class="text-muted-foreground font-normal">{t("generic.optional")}</span></span>
+        <textarea
+          bind:value={notice}
+          rows={4}
+          maxlength={DEFAULT_LIMITS.text.notice}
+          disabled={!canNotice}
+          class="bg-background focus-visible:ring-ring/50 w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus-visible:ring-2 disabled:cursor-not-allowed"
+        ></textarea>
+        <span class="text-muted-foreground block text-xs">{canNotice ? t("visibility.noticeHint") : t("visibility.noticeNotPublic")}</span>
+      </label>
+    {/if}
     {#if needsConfirm}
       <PublicChecklist
         bind:this={checklist}
@@ -139,6 +169,8 @@
         bind:force
         invalid={checklistInvalid}
         previewMissing={!chart.files.preview}
+        difficultyMissing={!chart.difficulty}
+        notice={chart.notice ?? null}
         {canForce}
       />
     {/if}
