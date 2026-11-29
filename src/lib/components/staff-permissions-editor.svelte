@@ -29,7 +29,7 @@
   const saved = $derived((grants ?? []).filter((g) => g.granted_at !== null || g.included_by === null).map((g) => g.permission));
 
   async function load(id: string) {
-    failed = false;
+    if (id === accountId) failed = false;
     const [list, held] = await Promise.all([fetchPermissionCatalog(fetch), fetchPermissionGrants(fetch, id, key())]);
     // a load for an account that's no longer shown is dropped
     if (id !== accountId) return;
@@ -86,16 +86,20 @@
     const grant = draft.filter((p) => !saved.includes(p));
     // a permission a staged role still includes can't be revoked on its own
     const revoke = saved.filter((p) => !draft.includes(p) && !includedBy(p));
-    for (const [permission, granted] of [...grant.map((p) => [p, true] as const), ...revoke.map((p) => [p, false] as const)]) {
-      const res = await setPermission(key(), id, permission, granted);
-      if (!res.ok) {
-        message = { ok: false, text: staffFailure(res) };
-        break;
+    try {
+      for (const [permission, granted] of [...grant.map((p) => [p, true] as const), ...revoke.map((p) => [p, false] as const)]) {
+        const res = await setPermission(key(), id, permission, granted);
+        if (!res.ok) {
+          message = { ok: false, text: staffFailure(res) };
+          break;
+        }
       }
+      if (!message) message = { ok: true, text: t("generic.saved") };
+      // stays busy until the reload lands, so an edit can't be replaced by it
+      await Promise.all([load(id), invalidateAll()]);
+    } finally {
+      busy = false;
     }
-    if (!message) message = { ok: true, text: t("generic.saved") };
-    busy = false;
-    await Promise.all([load(id), invalidateAll()]);
   }
 
   function reset() {
