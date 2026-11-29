@@ -666,7 +666,7 @@
     "filesRequired": "Chart, jacket and music files are required.",
     "publishLater": "Charts are uploaded as private or unlisted. You can make one public later in the edit page.",
     "rulesTitle": "Before you upload",
-    "rulesHint": "Every chart has to follow these rules, even private and unlisted ones. Tick each one to confirm your chart does.",
+    "rulesHint": "Every chart has to follow these rules (even if they're unlisted or private).",
     "readPolicy": "Read the full upload policy",
     "audioTooShort": "The music file is too short. Songs have to be at least {1} seconds long.",
     "ratingPlaceholder": "e.g. 30",
