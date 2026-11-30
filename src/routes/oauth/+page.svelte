@@ -10,7 +10,8 @@
   import CoverArt from "$lib/components/cover-art.svelte";
   import { session } from "$lib/state/session.svelte";
   import { API_URL, apiFetch, bearer, jsonBody, readError } from "$lib/data/index.js";
-  import { RiErrorWarningLine, RiLoginBoxLine } from "$lib/icons.js";
+  import { RiErrorWarningLine } from "$lib/icons.js";
+  import SonolusLogo from "$lib/components/sonolus-logo.svelte";
 
   type Scope = { scope: string; description?: string };
   type AppInfo = { name: string; description?: string; redirect_uri: string; scopes: Scope[] };
@@ -165,7 +166,7 @@
       </div>
       <div class="space-y-4 px-6 py-5">
         <Button onclick={() => session.login()} disabled={session.pending} class="w-full rounded-lg">
-          <RiLoginBoxLine class="size-4" />
+          <SonolusLogo />
           {session.pending ? t("login.waitingForConfirmation") : t("login.logInWithSonolus")}
         </Button>
       </div>
@@ -178,7 +179,7 @@
       </div>
       <div class="space-y-4 px-6 py-5">
         <p class="text-muted-foreground text-sm">{error}</p>
-        <Button href="/dashboard/settings" variant="outline" class="rounded-lg">{t("oauth.backToSettings")}</Button>
+        <Button href="/dashboard/settings?tab=apps" variant="outline" class="rounded-lg">{t("oauth.backToSettings")}</Button>
       </div>
     </div>
   {:else if app}

@@ -9,6 +9,8 @@
   import AccountBadges from "$lib/components/account-badges.svelte";
   import Seo from "$lib/components/seo.svelte";
   import AdSlot from "$lib/components/ad-slot.svelte";
+  import ReportDialog from "$lib/components/report-dialog.svelte";
+  import { session } from "$lib/state/session.svelte";
   import { cn } from "$lib/utils.js";
   import {
     coverUrl,
@@ -17,8 +19,9 @@
     grouped,
     formatAccuracy,
     relativeTime,
+    type ScoreEntry,
   } from "$lib/data/index.js";
-  import { RiArrowLeftLine } from "$lib/icons.js";
+  import { RiArrowLeftLine, RiFlagLine } from "$lib/icons.js";
   import { sonolusOpenUrl, ogChartUrl } from "$lib/config.js";
 
   let { data } = $props();
@@ -26,6 +29,11 @@
   const sonolusLink = $derived(sonolusOpenUrl(`replays/${data.name}`));
   // same split as the level page's "Open via {logo}", so translations can put the logo anywhere
   const watchVia = $derived(t("replay.watchVia").split("{1}").map((s) => s.trim()));
+
+  const canReport = (score: ScoreEntry) =>
+    !!session.user && !session.user.banned && score.account.sonolus_id !== session.user.sonolus_id;
+  let reported = $state<ScoreEntry | null>(null);
+  let reportOpen = $state(false);
 </script>
 
 <Seo title={t("replay.pageTitle", [chart.title])} metaTitle={`Replay of ${chart.title}`} image={ogChartUrl(chart.id)} />
@@ -65,7 +73,7 @@
           <LevelBadge level={chart.rating} size="sm" />
         </div>
         <h1 class="font-heading truncate text-2xl leading-tight font-bold tracking-tight">
-          <a href={`/levels/UnCh-${chart.id}`} class="hover:underline"><FormattedText text={chart.title} /></a>
+          <a href={`/levels/UnCh-${chart.id}`} class="link"><FormattedText text={chart.title} /></a>
         </h1>
         <p class="text-muted-foreground truncate text-sm"><FormattedText text={chart.artists} /></p>
       </div>
@@ -96,15 +104,30 @@
             <div class="min-w-0">
               <p class="text-muted-foreground text-xs">{t("replay.playedBy")}</p>
               <p class="flex min-w-0 items-center gap-1.5 font-semibold">
-                <span class="truncate group-hover:underline">{score.account.sonolus_username}</span>
+                <span class="link truncate group-hover:underline">{score.account.sonolus_username}</span>
                 <AccountBadges badges={score.account.badges} class="size-4" />
                 <span class="text-muted-foreground shrink-0 text-xs font-normal tabular-nums">#{score.account.sonolus_handle}</span>
               </p>
             </div>
           </a>
-          <p class="text-muted-foreground text-sm">
-            <time datetime={score.created_at}>{t("replay.createdAt", [relativeTime(score.created_at)])}</time>
-          </p>
+          <div class="flex items-center gap-3">
+            <p class="text-muted-foreground text-sm">
+              <time datetime={score.created_at}>{t("replay.createdAt", [relativeTime(score.created_at)])}</time>
+            </p>
+            {#if canReport(score)}
+              <button
+                type="button"
+                onclick={() => {
+                  reported = score;
+                  reportOpen = true;
+                }}
+                class="hover:bg-muted inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold transition-colors"
+              >
+                <RiFlagLine class="size-4" />
+                {t("report.action")}
+              </button>
+            {/if}
+          </div>
         </div>
 
         <div class="flex flex-wrap items-end gap-x-8 gap-y-3">
@@ -151,5 +174,7 @@
     {/if}
   {/await}
 </main>
+
+<ReportDialog bind:open={reportOpen} subject={reported && { kind: "replay", chartId: reported.chart_id, recordId: reported.id }} />
 
 <SiteFooter />

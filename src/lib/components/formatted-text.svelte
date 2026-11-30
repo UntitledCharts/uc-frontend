@@ -63,7 +63,7 @@
         target={part.external ? "_blank" : undefined}
         rel="noopener noreferrer nofollow ugc"
         onclick={part.external ? (event) => confirmLeave(event, part.href) : undefined}
-        class="font-medium break-all text-sky-600 hover:text-sky-500 dark:text-sky-400 dark:hover:text-sky-300"
+        class="link font-medium break-all"
         >{part.value}</a
       >
     {:else}{part.value}{/if}

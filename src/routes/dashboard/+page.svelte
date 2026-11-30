@@ -21,6 +21,8 @@
     fieldsToQuery,
     fieldsToApiParams,
     activeFilterCount,
+    emptyTagFilter,
+    STAFF_PICK_TIERS,
     type Chart,
     type ChartFilterFields,
     type ChartParams,
@@ -53,7 +55,8 @@
       titleIncludes: "",
       descriptionIncludes: "",
       artistsIncludes: "",
-      tags: "",
+      difficulty: "",
+      tagFilter: emptyTagFilter(),
     };
     fieldsFromQuery(p, fields);
     const status = p.get("status");
@@ -96,10 +99,10 @@
     replaceState(qs ? `${page.url.pathname}?${qs}` : page.url.pathname, page.state);
   });
 
-  let filterSig = "";
+  let filterSig: string | null = null;
   $effect(() => {
     const sig = toQuery();
-    if (filterSig && sig !== filterSig) dashPage = 1;
+    if (filterSig !== null && sig !== filterSig) dashPage = 1;
     filterSig = sig;
   });
 
@@ -118,7 +121,7 @@
       page: dashPage - 1,
       ...fieldsToApiParams(fields),
     };
-    if (fields.staffPick) params.staff_pick = true;
+    if (fields.staffPick) params.chart_tiers = STAFF_PICK_TIERS;
     if (q) params.meta_includes = q;
     if (!loggedIn || !key) {
       myCharts = [];
@@ -139,7 +142,7 @@
 
 <Seo title={t("generic.dashboard")} metaTitle="Dashboard" image={ogSiteUrl("Dashboard", "Charts you've uploaded")} />
 
-<main class="mx-auto max-w-5xl space-y-8 px-4 py-6 sm:space-y-10 sm:px-6 sm:py-8">
+<main class="mx-auto max-w-6xl space-y-8 px-4 py-6 sm:space-y-10 sm:px-6 sm:py-8">
   <section class="flex items-center gap-4">
     <CoverArt
       id={user?.username ?? "guest"}

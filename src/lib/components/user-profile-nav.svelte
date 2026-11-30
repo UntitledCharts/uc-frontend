@@ -4,16 +4,21 @@
   import Button from "./button.svelte";
   import CoverArt from "./cover-art.svelte";
   import Sheet from "./sheet.svelte";
+  import UnreadBadge from "./unread-badge.svelte";
+  import NotificationBell from "./notification-bell.svelte";
+  import { holdScroll } from "$lib/portal.js";
+  import { page } from "$app/state";
   import { session } from "$lib/state/session.svelte";
-  import { userPath } from "$lib/data/index.js";
+  import { loginPath, userPath } from "$lib/data/index.js";
   import {
     RiDashboardLine,
+    RiLoginBoxLine,
     RiNotification3Line,
     RiSettings3Line,
     RiLogoutBoxRLine,
-    RiLoginBoxLine,
     RiArrowDownSLine,
     RiUser3Line,
+    RiShieldCheckLine,
   } from "$lib/icons.js";
 
   const user = $derived(session.user);
@@ -21,8 +26,9 @@
   const menuItems = $derived([
     ...(user ? [{ label: t("nav.myProfile"), href: userPath(user.handle), icon: RiUser3Line }] : []),
     { label: t("generic.dashboard"), href: "/dashboard", icon: RiDashboardLine },
-    { label: t("generic.notifications"), href: "/dashboard/notifications", icon: RiNotification3Line },
+    { label: t("generic.notifications"), href: "/notifications", icon: RiNotification3Line, unread: session.unread },
     { label: t("generic.settings"), href: "/dashboard/settings", icon: RiSettings3Line },
+    ...(session.isStaff ? [{ label: t("nav.staffDashboard"), href: "/staff", icon: RiShieldCheckLine }] : []),
   ]);
 
   let open = $state(false);
@@ -58,6 +64,7 @@
       <a href={item.href} onclick={close} class="gap-2.5">
         <Icon class="size-4 shrink-0" />
         {item.label}
+        <UnreadBadge count={item.unread ?? 0} class="ml-auto" />
       </a>
     </li>
   {/each}
@@ -80,6 +87,10 @@
 {#if session.loading}
   <div class="bg-muted size-8 animate-pulse rounded-full md:size-9"></div>
 {:else if session.isLoggedIn && user}
+  <!-- another account gets its own bell, not the last one's list -->
+  {#key user.sonolus_id}
+    <NotificationBell />
+  {/key}
   <details bind:this={root} bind:open class="dropdown dropdown-end hidden md:block">
     <summary
       aria-label={t("nav.profileMenu")}
@@ -94,13 +105,9 @@
       {#if user.banner}
         <span class="pointer-events-none absolute inset-0 bg-black/45"></span>
       {/if}
-      <CoverArt
-        id={user.username}
-        title={user.username}
-        src={user.avatar}
-        rounded="rounded-full"
-        class="relative z-10 size-7"
-      />
+      <span class="relative z-10 shrink-0">
+        <CoverArt id={user.username} title={user.username} src={user.avatar} rounded="rounded-full" class="size-7" />
+      </span>
       <span
         class={cn(
           "relative z-10 hidden text-sm font-semibold lg:inline",
@@ -116,7 +123,8 @@
       />
     </summary>
     <ul
-      class="bg-popover/85 dropdown-content menu ring-foreground/10 z-50 mt-2 w-60 rounded-xl p-1.5 shadow-lg ring-1 backdrop-blur-2xl backdrop-saturate-150"
+      use:holdScroll
+      class="bg-popover dropdown-content menu ring-foreground/10 z-50 mt-2 w-60 rounded-xl p-1.5 shadow-lg ring-1"
     >
       <li>
         <a href={`/users/${user.handle}`} onclick={close} class="!py-2">
@@ -174,7 +182,7 @@
     </ul>
   </Sheet>
 {:else}
-  <Button size="sm" class="rounded-full" onclick={() => session.login()}>
+  <Button size="sm" class="rounded-full" href={loginPath(page.url)}>
     <RiLoginBoxLine class="size-4" />
     {t("generic.logIn")}
   </Button>

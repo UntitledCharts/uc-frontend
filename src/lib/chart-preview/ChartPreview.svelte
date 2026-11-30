@@ -1,12 +1,13 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import type { PreviewSource, WatchPreview } from "@untitledcharts/sonolus-next-rush-preview";
-  import type { ChartPreviewProps } from "./types";
+  import type { ChartPreviewProps, PreviewResources } from "./types";
 
   let {
     chartUrl,
     audioUrl = null,
     bgUrl = null,
+    resources,
     time = $bindable(0),
     playing = $bindable(false),
     status = $bindable("idle"),
@@ -21,18 +22,19 @@
     onError,
   }: ChartPreviewProps = $props();
 
-  type Loaded = {
-    sources: Omit<PreviewSource, "runtime" | "wasm">;
-    wasm: string;
-    create: typeof WatchPreview.create;
-    worker: () => Worker;
-  };
+  type Package = { wasm: string; create: typeof WatchPreview.create; worker: () => Worker };
+  type ChartFiles = Pick<PreviewSource, "level" | "bgm" | "background">;
+  type EngineFiles = Pick<PreviewSource, "watch" | "configuration" | "rom" | "skin" | "particle" | "effect">;
 
   const rebuildDelay = 250;
 
   let canvas = $state<HTMLCanvasElement>();
   let player: WatchPreview | undefined;
-  let loaded: Promise<Loaded> | undefined;
+  let pkg: Promise<Package> | undefined;
+  let chartFiles: Promise<ChartFiles> | undefined;
+  let engineFiles: Promise<EngineFiles> | undefined;
+  // the resources engineFiles were loaded from, a change reloads them and rebuilds the player
+  let engineFor: PreviewResources | undefined;
   let generation = 0;
   let reportedTime = 0;
   let reportedPlaying = false;
@@ -51,50 +53,59 @@
     return response.blob();
   };
 
-  const load = async (): Promise<Loaded> => {
-    const [{ WatchPreview }, { default: wasm }, { default: PreviewWorker }, { engineResources }] = await Promise.all([
+  const loadPackage = async (): Promise<Package> => {
+    const [{ WatchPreview }, { default: wasm }, { default: PreviewWorker }] = await Promise.all([
       import("@untitledcharts/sonolus-next-rush-preview"),
       import("@untitledcharts/sonolus-next-rush-preview/wasm?url"),
       import("@untitledcharts/sonolus-next-rush-preview/worker?worker"),
-      import("./resources"),
     ]);
-    const { skin, particle, effect } = engineResources;
-    const [watch, configuration, rom, level, bgm, background, skinData, skinTexture, particleData, particleTexture, effectData, effectAudio] =
-      await Promise.all([
-        bytes(engineResources.watch),
-        bytes(engineResources.configuration),
-        bytes(engineResources.rom),
-        bytes(chartUrl),
-        audioUrl ? bytes(audioUrl) : undefined,
-        bgUrl ? image(bgUrl).catch(() => undefined) : undefined,
-        bytes(skin.data),
-        image(skin.texture),
-        bytes(particle.data),
-        image(particle.texture),
-        bytes(effect.data),
-        bytes(effect.audio),
-      ]);
     return {
-      sources: {
-        watch,
-        configuration,
-        rom,
-        level,
-        bgm,
-        background,
-        skin: { data: skinData, texture: skinTexture },
-        particle: { data: particleData, texture: particleTexture },
-        effect: { data: effectData, audio: effectAudio },
-      },
       wasm,
       create: (canvas, source, options) => WatchPreview.create(canvas, source, options),
       worker: () => new PreviewWorker(),
     };
   };
 
+  const loadChart = async (): Promise<ChartFiles> => {
+    const [level, bgm, background] = await Promise.all([
+      bytes(chartUrl),
+      audioUrl ? bytes(audioUrl) : undefined,
+      bgUrl ? image(bgUrl).catch(() => undefined) : undefined,
+    ]);
+    return { level, bgm, background };
+  };
+
+  const loadEngine = async (files: PreviewResources): Promise<EngineFiles> => {
+    const [watch, configuration, rom, skinData, skinTexture, particleData, particleTexture, effectData, effectAudio] = await Promise.all([
+      bytes(files.watch),
+      bytes(files.configuration),
+      files.rom ? bytes(files.rom) : undefined,
+      bytes(files.skin.data),
+      image(files.skin.texture),
+      bytes(files.particle.data),
+      image(files.particle.texture),
+      bytes(files.effect.data),
+      bytes(files.effect.audio),
+    ]);
+    return {
+      watch,
+      configuration,
+      rom,
+      skin: { data: skinData, texture: skinTexture },
+      particle: { data: particleData, texture: particleTexture },
+      effect: { data: effectData, audio: effectAudio },
+    };
+  };
+
+  const useResources = (files: PreviewResources) => {
+    engineFor = files;
+    engineFiles = loadEngine(files);
+  };
+
   const engineOptions = () => {
     const effects = showEffects ? 1 : 0;
     return {
+      ...untrack(() => resources?.options),
       "#NOTE_SPEED": Math.min(12, Math.max(1, noteSpeed)),
       "Auto Judgment Display": 0,
       "#NOTE_EFFECT": effects,
@@ -117,35 +128,45 @@
     onError?.(text);
   };
 
+  // a player that's been replaced says nothing, so its pause on disposal leaves `playing` as the wish to play
   const attach = (next: WatchPreview) => {
     next.addEventListener("timeupdate", () => {
+      if (next !== player) return;
       reportedTime = next.currentTime;
       time = next.currentTime;
     });
     next.addEventListener("play", () => {
+      if (next !== player) return;
       reportedPlaying = true;
       playing = true;
     });
     next.addEventListener("pause", () => {
+      if (next !== player) return;
       reportedPlaying = false;
       playing = false;
     });
-    next.addEventListener("error", (event) => fail((event as CustomEvent).detail));
+    next.addEventListener("error", (event) => {
+      if (next === player) fail((event as CustomEvent).detail);
+    });
   };
 
-  const build = async (at: number, resume?: boolean) => {
-    if (!canvas || !loaded) return;
+  const build = async (at: number) => {
+    if (!canvas || !pkg || !chartFiles || !engineFiles) return;
+    const loading = Promise.all([pkg, chartFiles, engineFiles]);
     const current = ++generation;
     try {
-      const { sources, wasm, create, worker } = await loaded;
+      const [{ wasm, create, worker }, chart, engine] = await loading;
       if (current !== generation) return;
-      player?.dispose();
+      // the old player kept going while the files loaded
+      const position = player?.currentTime ?? at;
+      const old = player;
       player = undefined;
+      old?.dispose();
       status = "loading";
       progress = 0;
       const next = await create(
         canvas,
-        { ...sources, wasm, runtime: { options: engineOptions() } },
+        { ...chart, ...engine, wasm, runtime: { options: engineOptions() } },
         {
           worker: worker(),
           onProgress: (value) => {
@@ -158,25 +179,33 @@
         return;
       }
       player = next;
+      // it starts paused, the old one's state went with it
+      reportedPlaying = false;
       attach(next);
       next.muted = muted;
       duration = next.duration;
-      if (at > 0) next.seek(at);
+      if (position > 0) next.seek(position);
       status = "ready";
       if (!readyOnce) {
         readyOnce = true;
         onReady?.();
       }
-      if (resume ?? untrack(() => playing)) await next.play();
+      // whatever wants it playing now, after the wait, not before it
+      if (untrack(() => playing)) await next.play();
     } catch (error) {
-      if (current === generation) fail(error);
+      if (current !== generation) return;
+      fail(error);
     }
   };
 
+  // waits for the resources, the effects that call this run again once they arrive
   const activate = () => {
-    if (status !== "idle") return;
+    const files = resources;
+    if (status !== "idle" || !files) return;
     status = "loading";
-    loaded = load();
+    pkg ??= loadPackage();
+    chartFiles = loadChart();
+    useResources(files);
     void build(untrack(() => time));
   };
 
@@ -222,12 +251,20 @@
   });
 
   $effect(() => {
+    const files = resources;
+    if (!files || files === engineFor || untrack(() => status) === "idle") return;
+    useResources(files);
+    clearTimeout(rebuildTimer);
+    void build(player?.currentTime ?? untrack(() => time));
+  });
+
+  $effect(() => {
     engineOptions();
     if (untrack(() => status) !== "ready") return;
     clearTimeout(rebuildTimer);
     rebuildTimer = setTimeout(() => {
       const at = player?.currentTime ?? time;
-      void build(at, !(player?.paused ?? true));
+      void build(at);
     }, rebuildDelay);
   });
 

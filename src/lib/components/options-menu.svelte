@@ -13,7 +13,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Sheet from "./sheet.svelte";
-  import { portal } from "$lib/portal.js";
+  import { holdScroll, portal } from "$lib/portal.js";
   import { cn } from "$lib/utils.js";
   import { RiMoreFill } from "$lib/icons.js";
 
@@ -82,6 +82,7 @@
   <div
     bind:this={menu}
     use:portal
+    use:holdScroll
     role="menu"
     tabindex="-1"
     class={cn("bg-popover/95 text-popover-foreground ring-foreground/10 fixed z-[80] w-64 rounded-xl p-1.5 shadow-lg ring-1 backdrop-blur-2xl", pos.up && "-translate-y-full")}

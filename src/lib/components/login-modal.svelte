@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "$lib/i18n.svelte.js";
   import Button from "./button.svelte";
+  import ProviderButtons from "./provider-buttons.svelte";
   import { session } from "$lib/state/session.svelte";
 
   let dialog = $state<HTMLDialogElement>();
@@ -34,6 +35,8 @@
     <Button variant="outline" onclick={() => session.cancelLogin()} class="mt-5 w-full rounded-full">
       {t("generic.cancel")}
     </Button>
+    <!-- leaving for discord or google drops the sonolus login that's waiting -->
+    <ProviderButtons onstart={() => session.cancelLogin()} class="mt-5" />
   </div>
   <form method="dialog" class="modal-backdrop">
     <button aria-label={t("login.cancelLogin")}>{t("generic.cancel")}</button>

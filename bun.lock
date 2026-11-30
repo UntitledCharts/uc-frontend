@@ -6,16 +6,11 @@
       "name": "my-app",
       "dependencies": {
         "@tailwindcss/vite": "^4.3.0",
-        "@untitledcharts/sonolus-next-rush-preview": "https://github.com/UntitledCharts/sonolus-next-rush-preview/releases/download/v0.2.3/untitledcharts-sonolus-next-rush-preview-0.2.3.tgz",
+        "@untitledcharts/sonolus-next-rush-preview": "https://github.com/UntitledCharts/sonolus-next-rush-preview/releases/download/v0.3.1/untitledcharts-sonolus-next-rush-preview-0.3.1.tgz",
         "tailwindcss": "^4.3.0",
         "wavesurfer.js": "^7.12.8",
       },
       "devDependencies": {
-        "@fontsource-variable/geist": "^5.2.9",
-        "@fontsource-variable/instrument-sans": "^5.2.8",
-        "@fontsource-variable/roboto": "^5.2.10",
-        "@fontsource-variable/unbounded": "^5.3.0",
-        "@fontsource/zen-kaku-gothic-new": "^5.3.1",
         "@sveltejs/adapter-node": "^5.5.8",
         "@sveltejs/kit": "^2.57.0",
         "@sveltejs/vite-plugin-svelte": "^7.0.0",
@@ -90,16 +85,6 @@
     "@esbuild/win32-ia32": ["@esbuild/win32-ia32@0.28.2", "", { "os": "win32", "cpu": "ia32" }, "sha512-YmJbfTlvU7Sdn9BB+4PRES4oB6pxgS37MAONj+hBr/cpXS1aBPKXxNnDbu+QCWPj0o9dgyxeq79g6c5P8KeuYA=="],
 
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.28.2", "", { "os": "win32", "cpu": "x64" }, "sha512-5ebpxr3nWMzrL/rnUI755Jkuee0bHL/Gq0WTF9lvcpv73wAp5eu8MfBUgWK9bhWvZjj7yX8etf/8tI8Ney695g=="],
-
-    "@fontsource-variable/geist": ["@fontsource-variable/geist@5.2.9", "", {}, "sha512-TP+QSBG3wxKGPE33CbMy/L0Nu3qvJ6Fy81Yc4LnQ95xH+i+cfEp8fyU8/kfV14YwszxIFPhnoMTbjL71waVpyQ=="],
-
-    "@fontsource-variable/instrument-sans": ["@fontsource-variable/instrument-sans@5.2.8", "", {}, "sha512-mTCaukbdIjjoipj2E3Q5XoZM3ZxJWdzyHevf/LG/0PHlfF9Q85pxOM7B7A9MerFyxmRzz5kVlumgIvgDSG4CPg=="],
-
-    "@fontsource-variable/roboto": ["@fontsource-variable/roboto@5.2.10", "", {}, "sha512-LJ0iLg6aHbLzN515gyHzmdTqJzd9NlI95cCg1DW0F5G7KkFqRLBBKBbqEJx4nSu4aby3IKmw3ZH6Fe928IfaSQ=="],
-
-    "@fontsource-variable/unbounded": ["@fontsource-variable/unbounded@5.3.0", "", {}, "sha512-ea565Ncn4r7gPdBEHcmaF31V11hDfkL7b/JCklLobQbMfbu2ZZQrVWNgdeEFWFLqNh36yhieZWOgxdAnMTzrLg=="],
-
-    "@fontsource/zen-kaku-gothic-new": ["@fontsource/zen-kaku-gothic-new@5.3.1", "", {}, "sha512-L69mE6bkzeVK3UdTenxOmCIWvTwMxohJRNm1dAj+W+UiCULQ91b7M77ENVw+pjGmFL6zKPFYFeH3g8x2ugAJNw=="],
 
     "@jridgewell/gen-mapping": ["@jridgewell/gen-mapping@0.3.13", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.0", "@jridgewell/trace-mapping": "^0.3.24" } }, "sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA=="],
 
@@ -265,7 +250,7 @@
 
     "@types/trusted-types": ["@types/trusted-types@2.0.7", "", {}, "sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw=="],
 
-    "@untitledcharts/sonolus-next-rush-preview": ["@untitledcharts/sonolus-next-rush-preview@https://github.com/UntitledCharts/sonolus-next-rush-preview/releases/download/v0.2.3/untitledcharts-sonolus-next-rush-preview-0.2.3.tgz", {}, "sha512-9NKLgihp2JajP4ymS0MTqRwu8YT4pMVh5SY86KWwEnia+LazQKwMu2wgpbz7B4A1wV6k8uF0e5/Uc4e1AH+IlQ=="],
+    "@untitledcharts/sonolus-next-rush-preview": ["@untitledcharts/sonolus-next-rush-preview@https://github.com/UntitledCharts/sonolus-next-rush-preview/releases/download/v0.3.1/untitledcharts-sonolus-next-rush-preview-0.3.1.tgz", {}, "sha512-3bQQ00s/O4/ZLFWBxrxVFuEg/qH02zdLKCEnd6rS3wv8IfPipOM3UmvoN+YTg082bBMW2ItVYBfLM0lG8zhvQg=="],
 
     "acorn": ["acorn@8.16.0", "", { "bin": { "acorn": "bin/acorn" } }, "sha512-UVJyE9MttOsBQIDKw1skb9nAwQuR5wuGD3+82K6JgJlm/Y+KI92oNsMNGZCYdDsVtRHSak0pcV5Dno5+4jh9sw=="],
 

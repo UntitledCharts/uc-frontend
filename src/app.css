@@ -1,10 +1,7 @@
 @layer theme, base, components, daisyui, utilities;
 
 @import "tailwindcss";
-@import "@fontsource-variable/unbounded";
-@import "@fontsource-variable/geist";
-@import "@fontsource/zen-kaku-gothic-new/400.css";
-@import "@fontsource/zen-kaku-gothic-new/700.css";
+@import "./fonts.css";
 
 /* FOT-Rodin, only for result labels (FULL COMBO, ALL PERFECT...). Cut down to capitals and digits. */
 @font-face {
@@ -26,7 +23,7 @@
   only swap --primary.
 */
 :root {
-  --background: oklch(0.975 0.008 235);
+  --background: oklch(0.955 0.012 235);
   --foreground: oklch(0.23 0.035 252);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.23 0.035 252);
@@ -38,10 +35,10 @@
   --secondary-foreground: oklch(0.23 0.035 252);
   --muted: oklch(0.945 0.013 235);
   --muted-foreground: oklch(0.5 0.03 245);
-  --accent: oklch(0.56 0.1 190);
+  --accent: oklch(0.5 0.1 190);
   --accent-foreground: oklch(0.98 0.01 190);
   --destructive: oklch(0.58 0.21 25);
-  --bc: oklch(0.9 0.014 235);
+  --bc: oklch(0.885 0.016 235);
   --input: oklch(0.88 0.016 235);
   --ring: oklch(0.58 0.16 245);
   --chart-1: oklch(0.85 0.08 200);
@@ -60,6 +57,8 @@
   --sidebar-ring: var(--primary);
   --featured: oklch(0.2 0.035 252);
   --featured-foreground: oklch(0.97 0.01 230);
+  /* links on the featured surface, which stays dark in both themes */
+  --featured-accent: oklch(0.8 0.12 188);
 
   /* Meanings that had no name and were written as raw palette colours (files/design/02-foundations.md).
      The values are the ones already in use: rose-400, amber-400 on amber-950. */
@@ -100,9 +99,9 @@
 }
 
 .dark {
-  --background: oklch(0.165 0.03 245);
+  --background: oklch(0.15 0.03 245);
   --foreground: oklch(0.96 0.01 230);
-  --card: oklch(0.21 0.032 245);
+  --card: oklch(0.215 0.034 245);
   --card-foreground: oklch(0.96 0.01 230);
   --popover: oklch(0.23 0.032 245);
   --popover-foreground: oklch(0.96 0.01 230);
@@ -115,7 +114,7 @@
   --accent: oklch(0.8 0.12 188);
   --accent-foreground: oklch(0.2 0.04 190);
   --destructive: oklch(0.7 0.18 25);
-  --bc: oklch(1 0 0 / 9%);
+  --bc: oklch(1 0 0 / 11%);
   --input: oklch(1 0 0 / 14%);
   --ring: oklch(0.67 0.155 243);
   --sidebar: oklch(0.19 0.03 245);
@@ -174,10 +173,11 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
-  --font-sans: 'Geist Variable', 'Zen Kaku Gothic New', sans-serif;
+  /* --font-site is the page language's stack from fontCss() in lib/fonts.ts */
+  --font-sans: var(--font-site);
 
-  --font-heading: 'Unbounded Variable', 'Geist Variable', 'Zen Kaku Gothic New', sans-serif;
-  --font-rodin: 'Rodin', 'Unbounded Variable', sans-serif;
+  --font-heading: var(--font-site);
+  --font-rodin: 'Rodin', var(--font-site);
 
   --radius-2xl: calc(var(--radius) * 1.6);
   --radius-3xl: calc(var(--radius) * 1.85);
@@ -219,17 +219,27 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-a { color: inherit; }
+/* a text link: the accent colour, underlined on hover and keyboard focus. Dark surfaces in a light page
+   set --accent to their own link colour. daisyUI's own .link underlines all the time, this wins over it. */
+@utility link {
+  color: var(--accent);
+  text-decoration-line: none;
+  text-underline-offset: 0.18em;
+  &:hover,
+  &:focus-visible {
+    text-decoration-line: underline;
+  }
+}
 
 /* Tints a subtree with a colour picked from an image (see src/lib/ambient.ts, which sets --amb*).
    The base values repeat the theme's own, since a variable can't be mixed with itself. */
 .ambient {
-  --background: color-mix(in oklab, var(--amb) 7%, oklch(0.975 0.008 235));
+  --background: color-mix(in oklab, var(--amb) 7%, oklch(0.955 0.012 235));
   --card: color-mix(in oklab, var(--amb) 6%, oklch(1 0 0));
   --popover: var(--card);
   --muted: color-mix(in oklab, var(--amb) 12%, oklch(0.945 0.013 235));
   --secondary: var(--muted);
-  --bc: color-mix(in oklab, var(--amb) 25%, oklch(0.9 0.014 235));
+  --bc: color-mix(in oklab, var(--amb) 25%, oklch(0.885 0.016 235));
   --primary: var(--amb-primary);
   --primary-foreground: oklch(0.99 0 0);
   --ring: var(--amb-primary);
@@ -245,19 +255,19 @@ a { color: inherit; }
 body.ambient-page {
   background:
     radial-gradient(ellipse 80% 28rem at top, color-mix(in oklab, var(--amb) 18%, transparent), transparent) no-repeat,
-    color-mix(in oklab, var(--amb) 9%, oklch(0.975 0.008 235));
+    color-mix(in oklab, var(--amb) 9%, oklch(0.955 0.012 235));
 }
 .dark body.ambient-page {
   background:
     radial-gradient(ellipse 80% 28rem at top, color-mix(in oklab, var(--amb) 22%, transparent), transparent) no-repeat,
-    color-mix(in oklab, var(--amb) 14%, oklch(0.165 0.03 245));
+    color-mix(in oklab, var(--amb) 14%, oklch(0.15 0.03 245));
 }
 
 .dark .ambient {
-  --background: color-mix(in oklab, var(--amb) 12%, oklch(0.15 0.02 245));
-  --card: color-mix(in oklab, var(--amb) 14%, oklch(0.2 0.025 245));
+  --background: color-mix(in oklab, var(--amb) 12%, oklch(0.14 0.02 245));
+  --card: color-mix(in oklab, var(--amb) 14%, oklch(0.205 0.027 245));
   --muted: color-mix(in oklab, var(--amb) 18%, oklch(0.25 0.025 245));
-  --bc: color-mix(in oklab, var(--amb) 30%, oklch(1 0 0 / 9%));
+  --bc: color-mix(in oklab, var(--amb) 30%, oklch(1 0 0 / 11%));
   --accent: var(--amb-text-dark);
 }
 
@@ -267,13 +277,6 @@ body.ambient-page {
   mask-image: radial-gradient(white, black);
 }
 
-/* Unbounded runs heavy; one step lighter than the requested weight reads right. */
-.font-heading {
-  letter-spacing: -0.01em;
-}
-.font-heading:is(.font-bold, .font-extrabold, .font-black) {
-  font-weight: 620;
-}
 
 @keyframes badge-pulse {
   0% { box-shadow: 0 0 0 0 currentColor; opacity: 1; }

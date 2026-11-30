@@ -1,7 +1,7 @@
 <script lang="ts">
   import { segments, t } from "$lib/i18n.svelte.js";
   import type { Chart } from "$lib/data/index.js";
-  import { compact, coverUrl } from "$lib/data/index.js";
+  import { compact, coverUrl, chartLabels } from "$lib/data/index.js";
   import { hoverCard } from "$lib/state/author-card.svelte.js";
   import CoverArt from "./cover-art.svelte";
   import LevelBadge from "./level-badge.svelte";
@@ -15,10 +15,10 @@
     RiArrowRightLine,
     RiHeart3Fill,
     RiChat3Line,
-    RiStarFill,
     RiArrowLeftSLine,
     RiArrowRightSLine,
   } from "$lib/icons.js";
+  import { tierIcon, tierLabel } from "$lib/chart-tier.js";
 
   let { charts }: { charts: Chart[] } = $props();
 
@@ -65,7 +65,9 @@
   aria-roledescription="carousel"
   aria-label={t("hero.featuredStaffPicks")}
 >
-  <div class="bg-featured text-featured-foreground clip-rounded relative isolate w-full max-w-5xl overflow-hidden rounded-3xl">
+  <div
+    class="bg-featured text-featured-foreground clip-rounded relative isolate w-full max-w-5xl overflow-hidden rounded-3xl [--accent:var(--featured-accent)]"
+  >
     <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
       {#if heroBg}
         <img src={heroBg} alt="" class="size-full scale-110 object-cover opacity-70 blur-lg" />
@@ -75,6 +77,8 @@
     <Carousel.Root setApi={(a) => (api = a)} opts={{ loop: true }} class="w-full">
       <Carousel.Content class="ms-0">
         {#each charts as current, i (current.id)}
+          {@const labels = chartLabels(current)}
+          {@const TierIcon = tierIcon(current)}
           <Carousel.Item class="ps-0">
             <div class="flex flex-col gap-6 p-4 sm:flex-row sm:items-stretch sm:gap-8 sm:p-6">
               <a
@@ -97,7 +101,7 @@
                   <span
                     class="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-amber-700 uppercase dark:text-amber-300"
                   >
-                    <RiStarFill class="size-3" /> {t("generic.staffPick")}
+                    <TierIcon class="size-3" /> {tierLabel(current)}
                   </span>
                   <LevelBadge level={current.rating} />
                 </div>
@@ -115,7 +119,7 @@
                           <a
                             href={`/users/${current.author_handle}`}
                             {@attach hoverCard(current.author)}
-                            class="font-medium text-sky-600 hover:text-sky-500 dark:text-sky-400 dark:hover:text-sky-300"
+                            class="link font-medium"
                             >{current.chart_design}</a
                           >
                         {:else if typeof part === "string"}{part}{/if}
@@ -132,11 +136,11 @@
                   {/if}
                 </div>
 
-                {#if current.tags.length}
+                {#if labels.length}
                   <div class="hidden flex-wrap gap-1.5 sm:flex">
-                    {#each current.tags.slice(0, 4) as tag (tag)}
-                      <span class="bg-background/40 text-featured-foreground/70 rounded px-1.5 py-0.5 text-[11px]"
-                        >#{tag}</span
+                    {#each labels.slice(0, 4) as label (label.key)}
+                      <span class="bg-background/40 text-featured-foreground/70 rounded px-1.5 py-0.5 text-[11px]" title={label.title}
+                        >{label.text}</span
                       >
                     {/each}
                   </div>

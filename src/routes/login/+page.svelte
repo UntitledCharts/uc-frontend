@@ -7,13 +7,9 @@
   import SiteFooter from "$lib/components/site-footer.svelte";
   import LoginPanel from "$lib/components/login-panel.svelte";
   import { session } from "$lib/state/session.svelte";
+  import { safePath } from "$lib/data/index.js";
 
-  function safeNext(raw: string | null): string {
-    if (raw && raw.startsWith("/") && !raw.startsWith("//")) return raw;
-    return "/dashboard";
-  }
-
-  const next = $derived(safeNext(page.url.searchParams.get("next")));
+  const next = $derived(safePath(page.url.searchParams.get("next"), "/dashboard"));
 
   $effect(() => {
     if (!session.loading && session.isLoggedIn) {

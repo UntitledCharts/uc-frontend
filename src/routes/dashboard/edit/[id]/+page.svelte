@@ -5,11 +5,21 @@
   import { tick, onMount } from "svelte";
   import { DEFAULT_LIMITS, fetchLimits, checkLimits } from "$lib/data/limits.js";
   import Button from "$lib/components/button.svelte";
-  import EmojiTextarea from "$lib/components/emoji-textarea.svelte";
+  import ChartFields from "$lib/components/chart-fields.svelte";
   import FileSlot from "$lib/components/file-slot.svelte";
   import { formFailure } from "$lib/data/uploads.js";
   import { session } from "$lib/state/session.svelte";
-  import { editChart, type EditData, coverUrl, bgmProxyUrl, previewProxyUrl } from "$lib/data/index.js";
+  import {
+    editChart,
+    coverUrl,
+    bgmProxyUrl,
+    previewProxyUrl,
+    chartFields,
+    chartFieldChanges,
+    blankField,
+    ratingProblem,
+    type EditData,
+  } from "$lib/data/index.js";
   import Modal from "$lib/components/modal.svelte";
   import DeleteChartDialog from "$lib/components/delete-chart-dialog.svelte";
   import VisibilityDialog from "$lib/components/visibility-dialog.svelte";
@@ -26,7 +36,7 @@
     if (from?.url) cancelHref = from.url.pathname + from.url.search;
   });
 
-  let shown = $state({ status: chart.status, scheduled_publish: chart.scheduled_publish });
+  let shown = $state({ status: chart.status, scheduled_publish: chart.scheduled_publish, notice: chart.notice });
   const live = $derived({ ...chart, ...shown });
   let visibilityOpen = $state(false);
   const visibilityLabels = { PUBLIC: "generic.public", UNLISTED: "generic.unlisted", PRIVATE: "generic.private" } as const;
@@ -37,12 +47,16 @@
       : "",
   );
 
-  let title = $state(chart.title);
-  let artists = $state(chart.artists);
-  let author = $state(chart.chart_design);
-  let rating = $state(String(chart.rating));
-  let tags = $state(chart.tags.join(", "));
-  let description = $state(chart.description ?? "");
+  let fields = $state(chartFields(chart));
+
+  // chart.metadata staff can use decimals, and a decimal rating staff already set stays editable
+  const staffRating = chart.viewer.staff_permissions.includes("chart.metadata");
+  const decimalRating = staffRating || !Number.isInteger(chart.rating);
+  // a public or scheduled chart can't lose its difficulty
+  const keepsDifficulty = $derived(!!chart.difficulty && (live.status === "PUBLIC" || live.scheduled_publish !== null));
+  $effect(() => {
+    if (keepsDifficulty && !fields.difficulty) fields.difficulty = chart.difficulty ?? "";
+  });
 
   let chartFile = $state<File | null>(null);
   let jacketFile = $state<File | null>(null);
@@ -74,38 +88,27 @@
     errorBox?.focus({ preventScroll: true });
   }
 
-  const inputClass =
-    "bg-background focus-visible:ring-ring/50 h-10 w-full rounded-xl border px-3 text-sm outline-none focus-visible:ring-2";
-
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     error = null;
 
     const key = session.sessionKey;
     if (!key) return fail(t("error.unauthorizedBody"));
-    const r = parseInt(rating, 10);
-    if (Number.isNaN(r)) return fail(t("upload.ratingNumber"));
+    // a description that's been set can be changed but not cleared
+    const blank = blankField(fields, !!chart.description);
+    if (blank) return fail(blank);
+    const rating = fields.rating;
+    const ratingError = ratingProblem(rating, !staffRating && rating !== chart.rating, limits.rating.decimal_places);
+    if (ratingError || rating === null) return fail(ratingError ?? t("upload.ratingNumber"));
     const problem = checkLimits(limits, {
-      tags: tags.split(",").map((x) => x.trim()).filter(Boolean),
-      rating: r,
+      customTags: fields.customTags,
+      rating,
       files: { chart: chartFile, jacket: jacketFile, audio: audioFile, preview: previewFile, background: backgroundFile },
     });
     if (problem) return fail(problem);
-    // a description that's been set can be changed but not cleared
-    if (chart.description && !description.trim()) return fail(t("generic.required", [t("generic.description")]));
 
     submitting = true;
-    const payload: EditData = {};
-    const tagList = tags
-      .split(",")
-      .map((t) => t.trim())
-      .filter(Boolean);
-    if (title.trim() !== chart.title) payload.title = title.trim();
-    if (artists.trim() !== chart.artists) payload.artists = artists.trim();
-    if (author.trim() !== chart.chart_design) payload.author = author.trim();
-    if (String(rating) !== String(chart.rating)) payload.rating = r;
-    if (description.trim() !== (chart.description ?? "")) payload.description = description.trim();
-    if (tagList.join(",") !== chart.tags.join(",")) payload.tags = tagList;
+    const payload: EditData = chartFieldChanges(chart, fields);
     if (jacketFile) payload.includes_jacket = true;
     if (audioFile) payload.includes_audio = true;
     if (chartFile) payload.includes_chart = true;
@@ -123,7 +126,7 @@
       });
       if (!res.ok) {
         submitting = false;
-        return fail(formFailure(res, { minSeconds: limits.min_music_seconds }));
+        return fail(formFailure(res));
       }
     }
     submitting = false;
@@ -165,40 +168,13 @@
   <form onsubmit={submit} class="space-y-6">
     <fieldset class="bg-card clear-both rounded-2xl border p-5">
       <legend class="float-left mb-4 w-full text-base font-semibold">{t("generic.chartDetails")}</legend>
-      <div class="clear-both grid gap-4 sm:grid-cols-2">
-        <label class="space-y-1.5">
-          <span class="text-sm font-medium">{t("generic.title")}</span>
-          <input type="text" bind:value={title} required maxlength={limits.text.title} class={inputClass} />
-        </label>
-        <label class="space-y-1.5">
-          <span class="text-sm font-medium">{t("generic.artists")}</span>
-          <input type="text" bind:value={artists} required maxlength={limits.text.artists} class={inputClass} />
-        </label>
-        <label class="space-y-1.5">
-          <span class="text-sm font-medium">{t("generic.charter")}</span>
-          <input type="text" bind:value={author} required maxlength={limits.text.author} class={inputClass} />
-        </label>
-        <label class="space-y-1.5">
-          <span class="text-sm font-medium">{t("generic.rating")}</span>
-          <input type="number" inputmode="numeric" min={limits.rating.min} max={limits.rating.max} bind:value={rating} required class={inputClass} />
-        </label>
-        <div class="space-y-1.5 sm:col-span-2">
-          <label class="block space-y-1.5">
-            <span class="text-sm font-medium">{t("generic.tags")} <span class="text-muted-foreground font-normal">{t("generic.optional")}</span></span>
-            <input type="text" bind:value={tags} class={inputClass} placeholder={t("generic.commaSeparatedTags")} />
-          </label>
-        </div>
-        <div class="space-y-1.5 sm:col-span-2">
-          <span class="text-sm font-medium">{t("generic.description")}{#if !chart.description} <span class="text-muted-foreground font-normal">{t("generic.optional")}</span>{/if}</span>
-          <EmojiTextarea
-            bind:value={description}
-            maxlength={limits.text.description}
-            rows={4}
-            class="bg-background focus-visible:ring-ring/50 w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus-visible:ring-2"
-            required={!!chart.description}
-          />
-        </div>
-      </div>
+      <ChartFields
+        bind:values={fields}
+        {limits}
+        {decimalRating}
+        difficultyRequired={keepsDifficulty}
+        descriptionRequired={!!chart.description}
+      />
     </fieldset>
 
     <fieldset class="bg-card clear-both rounded-2xl border p-5">

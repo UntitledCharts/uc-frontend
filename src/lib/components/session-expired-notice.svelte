@@ -1,13 +1,11 @@
 <script lang="ts">
   import { t } from "$lib/i18n.svelte.js";
   import Button from "./button.svelte";
+  import { page } from "$app/state";
   import { session } from "$lib/state/session.svelte";
+  import { loginPath } from "$lib/data/index.js";
   import { RiCloseLine, RiLoginBoxLine, RiTimeLine } from "$lib/icons.js";
 
-  function logInAgain() {
-    session.expired = false;
-    session.login();
-  }
 </script>
 
 <div
@@ -24,7 +22,7 @@
       <div class="min-w-0 flex-1">
         <p class="text-sm font-semibold">{t("login.sessionExpiredTitle")}</p>
         <p class="text-muted-foreground mt-0.5 text-sm">{t("login.sessionExpiredBody")}</p>
-        <Button size="sm" class="mt-3 rounded-full" onclick={logInAgain}>
+        <Button size="sm" class="mt-3 rounded-full" href={loginPath(page.url)} onclick={() => (session.expired = false)}>
           <RiLoginBoxLine class="size-4" />
           {t("login.logInAgain")}
         </Button>

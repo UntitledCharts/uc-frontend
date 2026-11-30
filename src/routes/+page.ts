@@ -1,8 +1,8 @@
-import { fetchCharts, fetchChartsWindow } from "$lib/data/index.js";
+import { fetchCharts, fetchChartsWindow, STAFF_PICK_TIERS } from "$lib/data/index.js";
 import type { PageLoad } from "./$types";
 
 export const load: PageLoad = async ({ fetch }) => {
-  const staff = await fetchCharts(fetch, { staff_pick: true });
+  const staff = await fetchCharts(fetch, { chart_tiers: STAFF_PICK_TIERS });
 
   return {
     featured: staff.data.slice(0, 5),

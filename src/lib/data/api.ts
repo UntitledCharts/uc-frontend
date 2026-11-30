@@ -1,18 +1,51 @@
 import type {
   Account,
+  AccountSettings,
   AccountBadge,
+  AccountComment,
+  AccountRecord,
+  BadgeInfo,
+  ElevatedAccount,
+  PermissionGrant,
+  PermissionInfo,
+  StaffAction,
   Chart,
   ChartDetails,
   ChartFiles,
+  ChartSpotlight,
+  ConnectionInfo,
+  NominatedChart,
+  Provider,
+  Report,
+  ReportReasons,
+  ReportStatus,
+  ReportTarget,
+  AccountSummary,
+  ChartRevision,
   ChartViewer,
+  ChartVisibilityChange,
   Comment,
+  Difficulty,
   ImageUrls,
+  OfficialTag,
   ScoreEntry,
   Trends,
   LeaderboardType,
 } from "./types.js";
 
-import { MOD_PERMISSIONS } from "./types.js";
+import {
+  ADMIN_BADGE_PERMISSIONS,
+  DIFFICULTIES,
+  PROVIDERS,
+  REPORT_STATUSES,
+  REPORT_TARGETS,
+  RESOURCE_KINDS,
+  STAFF_PERMISSIONS,
+  REVISION_CHANGES,
+  type Resource,
+  type ResourceKind,
+  type RevisionChange,
+} from "./types.js";
 import { API_URL } from "$lib/config.js";
 import { statusMessage } from "$lib/errors.js";
 
@@ -32,6 +65,12 @@ function str(v: unknown, fallback = ""): string {
 }
 function num(v: unknown, fallback = 0): number {
   return typeof v === "number" ? v : fallback;
+}
+function strings(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((item): item is string => typeof item === "string") : [];
+}
+function difficulty(v: unknown): Difficulty | null {
+  return (DIFFICULTIES as readonly unknown[]).includes(v) ? (v as Difficulty) : null;
 }
 
 export function bearer(key: string): Record<string, string> {
@@ -149,9 +188,12 @@ export function mapChart(r: Raw): Chart {
     chart_design: str(r.charter) || str(owner.username),
     title: str(r.title),
     artists: str(r.artists),
-    tags: Array.isArray(r.tags) ? (r.tags as string[]) : [],
+    tags: strings(r.tags),
+    custom_tags: strings(r.custom_tags),
+    difficulty: difficulty(r.difficulty),
     description: typeof r.description === "string" ? r.description : null,
-    staff_pick: !!r.staff_pick,
+    chart_tier: num(r.chart_tier),
+    revision: num(r.revision, 1),
     status: (str(r.status, "PUBLIC") as Chart["status"]) || "PUBLIC",
     like_count: num(r.like_count),
     comment_count: num(r.comment_count),
@@ -160,6 +202,7 @@ export function mapChart(r: Raw): Chart {
     updated_at: str(r.updated_at) || created,
     files: mapFiles((r.files ?? {}) as Raw),
     scheduled_publish: str(r.scheduled_publish) || null,
+    deleted_at: str(r.deleted_at) || null,
   };
 }
 
@@ -183,7 +226,13 @@ function mapBadges(v: unknown): AccountBadge[] {
   if (!Array.isArray(v)) return [];
   return (v as Raw[])
     .filter((b) => typeof b.badge === "string" && typeof b.image === "string")
-    .map((b) => ({ badge: str(b.badge), level: num(b.level, 1), image: str(b.image), description_key: str(b.description_key) }));
+    .map((b) => ({
+      badge: str(b.badge),
+      level: num(b.level, 1),
+      image: str(b.image),
+      name_key: str(b.name_key) || `badges.${str(b.badge)}.name`,
+      description_key: str(b.description_key) || `badges.${str(b.badge)}.description`,
+    }));
 }
 
 export function mapAccount(a: Raw = {}): Account {
@@ -196,11 +245,28 @@ export function mapAccount(a: Raw = {}): Account {
     banner: mapImage(a.banner),
     description: typeof a.description === "string" ? a.description : null,
     permissions,
-    mod: permissions.some((p) => (MOD_PERMISSIONS as readonly string[]).includes(p)),
-    admin: permissions.includes("staff.manage"),
+    mod: permissions.some((p) => STAFF_PERMISSIONS.includes(p)),
+    admin: permissions.some((p) => ADMIN_BADGE_PERMISSIONS.includes(p)),
     banned: !!a.banned,
     badges: mapBadges(a.badges),
+    pending_deletion: !!a.pending_deletion,
+    created_at: str(a.created_at) || null,
   };
+}
+
+// null for a malformed list so the cached copy is kept
+export function mapOfficialTags(json: unknown): OfficialTag[] | null {
+  if (!Array.isArray(json)) return null;
+  return (json as Raw[])
+    .filter((tag) => typeof tag.tag === "string")
+    .map((tag) => ({
+      tag: str(tag.tag),
+      name_key: str(tag.name_key),
+      description_key: str(tag.description_key),
+      manual: tag.manual !== false,
+      warning: !!tag.warning,
+      exclusive_with: strings(tag.exclusive_with),
+    }));
 }
 
 export type ChartParams = Record<string, string | number | boolean | string[] | undefined>;
@@ -258,14 +324,70 @@ export async function fetchRandomCharts(fetchFn: Fetch, count: number): Promise<
   return { data, total: data.length };
 }
 
-// private charts, and their comments and leaderboards, only come back with the owner's or staff's session
+// private charts only come back with the owner's or staff's session, preview doesn't count as an open
 export async function fetchChart(
   fetchFn: Fetch,
   id: string,
   sessionKey?: string | null,
+  preview = false,
 ): Promise<ChartDetails | null> {
-  const json = await getJson(fetchFn, `${API_URL}/v1/charts/${id}`, auth(sessionKey));
-  return json && json.id ? { ...mapChart(json), viewer: mapViewer(json.viewer as Raw) } : null;
+  const json = await getJson(fetchFn, `${API_URL}/v1/charts/${id}${preview ? "?is_preview=true" : ""}`, auth(sessionKey));
+  return json && json.id
+    ? { ...mapChart(json), viewer: mapViewer(json.viewer as Raw), notice: str(json.notice) || null }
+    : null;
+}
+
+// public charts with an unreviewed current revision, oldest first, needs chart.review
+export async function fetchReviewQueue(
+  fetchFn: Fetch,
+  sessionKey: string,
+  params: ChartParams,
+): Promise<{ data: Chart[]; pageCount: number } | null> {
+  const json = await getJson(fetchFn, `${API_URL}/v1/charts/review-queue?${query(params)}`, auth(sessionKey));
+  return json ? mapPage(json) : null;
+}
+
+// newest first, needs chart.review
+const mapSummary = (a: Raw): AccountSummary => ({ id: str(a.id), handle: num(a.handle), username: str(a.username, "Unknown") });
+
+const STATUSES: readonly unknown[] = ["PUBLIC", "UNLISTED", "PRIVATE"];
+const status = (v: unknown): Chart["status"] | null => (STATUSES.includes(v) ? (v as Chart["status"]) : null);
+const VISIBILITY_KINDS: readonly unknown[] = ["status", "schedule", "scheduled_publish"];
+
+function mapVisibilityChange(c: Raw): ChartVisibilityChange | null {
+  if (!VISIBILITY_KINDS.includes(c.kind)) return null;
+  return {
+    kind: c.kind as ChartVisibilityChange["kind"],
+    previous_status: status(c.previous_status),
+    status: status(c.status),
+    previous_publish_at: str(c.previous_publish_at) || null,
+    publish_at: str(c.publish_at) || null,
+    actor: c.actor ? mapSummary(c.actor as Raw) : null,
+    via_admin_key: !!c.via_admin_key,
+    by_staff: !!c.by_staff,
+    notice: str(c.notice) || null,
+    created_at: str(c.created_at),
+  };
+}
+
+const rawList = (v: unknown): Raw[] => (Array.isArray(v) ? (v as Raw[]) : []);
+
+export async function fetchRevisions(fetchFn: Fetch, id: string, sessionKey: string): Promise<ChartRevision[] | null> {
+  const list = await getList(fetchFn, `${API_URL}/v1/charts/${id}/revisions`, auth(sessionKey));
+  if (!list) return null;
+  return list.map((r) => ({
+    revision: num(r.revision, 1),
+    changes: strings(r.changes).filter((c): c is RevisionChange => (REVISION_CHANGES as readonly string[]).includes(c)),
+    created_at: str(r.created_at),
+    reviews: rawList(r.reviews).map((review) => ({
+      reviewer: mapSummary((review.reviewer ?? {}) as Raw),
+      note: str(review.note) || null,
+      created_at: str(review.created_at),
+    })),
+    visibility_changes: rawList(r.visibility_changes)
+      .map(mapVisibilityChange)
+      .filter((c): c is ChartVisibilityChange => c !== null),
+  }));
 }
 
 // Public details of a chart that's scheduled but not released yet (title, artists, cover, release
@@ -305,7 +427,10 @@ export type UploadData = {
   status: "PRIVATE" | "UNLISTED";
   includes_background: boolean;
   includes_preview: boolean;
+  // manual official tags only
   tags: string[];
+  custom_tags: string[];
+  difficulty?: Difficulty;
 };
 
 export type UploadFiles = {
@@ -381,7 +506,11 @@ export type EditData = {
   author?: string;
   rating?: number;
   description?: string;
+  // manual official tags only
   tags?: string[];
+  custom_tags?: string[];
+  // null clears it, refused while public or scheduled
+  difficulty?: Difficulty | null;
   includes_jacket?: boolean;
   includes_audio?: boolean;
   includes_chart?: boolean;
@@ -412,9 +541,10 @@ export async function fetchAccountByHandle(fetchFn: Fetch, handle: string): Prom
   return fetchProfile(fetchFn, h && typeof h.id === "string" ? h.id : handle);
 }
 
-function mapComment(r: Raw): Comment {
+export function mapComment(r: Raw): Comment {
   return {
     id: num(r.id),
+    chart_id: str(r.chart_id),
     content: str(r.content),
     created_at: str(r.created_at),
     deleted_at: str(r.deleted_at) || null,
@@ -465,7 +595,7 @@ export async function fetchTrends(fetchFn: Fetch, id: string, sessionKey?: strin
   };
 }
 
-function mapScore(r: Raw): ScoreEntry {
+export function mapScore(r: Raw): ScoreEntry {
   const replay = ((r.replay ?? {}) as Raw).data as Raw | undefined;
   return {
     id: num(r.id),
@@ -494,13 +624,13 @@ export async function fetchLeaderboard(
   page = 0,
   limit = 10,
   sessionKey?: string | null,
-): Promise<{ data: ScoreEntry[]; pageCount: number }> {
+): Promise<Paged<ScoreEntry> | null> {
   const json = await getJson(
     fetchFn,
     `${API_URL}/v1/charts/${id}/leaderboards?${query({ page, limit, leaderboard_type: type })}`,
     auth(sessionKey),
   );
-  if (!json) return { data: [], pageCount: 1 };
+  if (!json) return null;
   const data = Array.isArray(json.items) ? (json.items as Raw[]).map(mapScore) : [];
   return { data, pageCount: Math.max(1, num(json.page_count, 1)) };
 }
@@ -517,6 +647,264 @@ export async function fetchScore(
 
 export function replayName(chartId: string, scoreId: number): string {
   return `UnCh-${chartId}-${scoreId}`;
+}
+
+export type Paged<T> = { data: T[]; pageCount: number };
+
+function paged<T>(json: Raw | null, map: (r: Raw) => T): Paged<T> | null {
+  if (!json) return null;
+  const items = Array.isArray(json.items) ? (json.items as Raw[]) : [];
+  return { data: items.map(map), pageCount: Math.max(1, num(json.page_count, 1)) };
+}
+
+// every comment on a chart incl deleted ones, their text only shows for comment.delete holders
+export async function fetchChartComments(fetchFn: Fetch, id: string, page: number, sessionKey: string): Promise<Paged<Comment> | null> {
+  return paged(await getJson(fetchFn, `${API_URL}/v1/charts/${id}/comments?page=${page}`, auth(sessionKey)), mapComment);
+}
+
+// an account's comments across charts, newest first incl deleted, needs comment.delete
+export async function fetchAccountComments(
+  fetchFn: Fetch,
+  accountId: string,
+  page: number,
+  sessionKey: string,
+): Promise<Paged<AccountComment> | null> {
+  const json = await getJson(fetchFn, `${API_URL}/v1/accounts/${encodeURIComponent(accountId)}/comments?page=${page}`, auth(sessionKey));
+  return paged(json, (r) => ({ comment: mapComment(r.comment as Raw), chart: r.chart ? mapChart(r.chart as Raw) : null }));
+}
+
+// an account's records across charts, needs leaderboard.delete
+export async function fetchAccountRecords(
+  fetchFn: Fetch,
+  accountId: string,
+  page: number,
+  sessionKey: string,
+): Promise<Paged<AccountRecord> | null> {
+  const json = await getJson(fetchFn, `${API_URL}/v1/accounts/${encodeURIComponent(accountId)}/records?page=${page}&limit=10`, auth(sessionKey));
+  return paged(json, (r) => ({ record: mapScore(r.record as Raw), chart: mapChart(r.chart as Raw) }));
+}
+
+// needs staff.manage
+export async function fetchPermissionGrants(fetchFn: Fetch, accountId: string, sessionKey: string): Promise<PermissionGrant[] | null> {
+  const list = await getList(fetchFn, `${API_URL}/v1/accounts/${encodeURIComponent(accountId)}/permissions`, auth(sessionKey));
+  return list
+    ? list.map((g) => ({
+        permission: str(g.permission),
+        granted_by: str(g.granted_by) || null,
+        granted_at: str(g.granted_at) || null,
+        included_by: str(g.included_by) || null,
+      }))
+    : null;
+}
+
+export async function fetchPermissionCatalog(fetchFn: Fetch): Promise<PermissionInfo[]> {
+  const list = (await getList(fetchFn, `${API_URL}/v1/permissions`)) ?? [];
+  return list.map((p) => ({
+    permission: str(p.permission),
+    description_key: str(p.description_key),
+    role: p.role === true,
+    includes: strings(p.includes),
+  }));
+}
+
+// every account holding a staff permission or role, by username, needs staff.manage
+export async function fetchElevatedAccounts(fetchFn: Fetch, sessionKey: string): Promise<ElevatedAccount[] | null> {
+  const list = await getList(fetchFn, `${API_URL}/v1/staff/accounts`, auth(sessionKey));
+  return list ? list.map((e) => ({ account: mapAccount(e.account as Raw), permissions: strings(e.permissions) })) : null;
+}
+
+export async function fetchBadgeCatalog(fetchFn: Fetch): Promise<BadgeInfo[]> {
+  const list = (await getList(fetchFn, `${API_URL}/v1/badges`)) ?? [];
+  return list.map((b) => {
+    const levels = Array.isArray(b.levels) ? (b.levels as Raw[]) : [];
+    return {
+      badge: str(b.badge),
+      max_level: num(b.max_level, 1),
+      name_key: str(b.name_key),
+      description_key: str(b.description_key),
+      kind: b.kind === "automatic" || b.kind === "grantable" ? b.kind : "script",
+      image: levels.length ? str(levels[0].image) || null : null,
+    };
+  });
+}
+
+export type StaffActionFilters = {
+  actor_id?: string;
+  action?: string;
+  target_type?: string;
+  target_id?: string;
+  since?: string;
+  until?: string;
+};
+
+// newest first, 50 a page, needs staff.manage
+export async function fetchStaffActions(
+  fetchFn: Fetch,
+  sessionKey: string,
+  filters: StaffActionFilters,
+  page: number,
+): Promise<Paged<StaffAction> | null> {
+  const json = await getJson(fetchFn, `${API_URL}/v1/staff-actions?${query({ ...filters, page })}`, auth(sessionKey));
+  return paged(json, (a) => ({
+    id: num(a.id),
+    actor: a.actor ? mapSummary(a.actor as Raw) : null,
+    via_admin_key: !!a.via_admin_key,
+    action: str(a.action),
+    target_type: str(a.target_type),
+    target_id: str(a.target_id),
+    previous_value: typeof a.previous_value === "string" ? a.previous_value : null,
+    new_value: typeof a.new_value === "string" ? a.new_value : null,
+    created_at: str(a.created_at),
+  }));
+}
+
+export async function fetchReportReasons(fetchFn: Fetch): Promise<ReportReasons | null> {
+  const json = await getJson(fetchFn, `${API_URL}/v1/reports/reasons`);
+  return json ? { chart: strings(json.chart), comment: strings(json.comment) } : null;
+}
+
+function mapReport(r: Raw): Report {
+  const target = REPORT_TARGETS.find((type) => type === r.target_type) ?? "chart";
+  return {
+    id: num(r.id),
+    target_type: target,
+    chart: r.chart ? mapChart(r.chart as Raw) : null,
+    comment: r.comment ? mapComment(r.comment as Raw) : null,
+    record: r.record ? mapScore(r.record as Raw) : null,
+    reporter: r.reporter ? mapSummary(r.reporter as Raw) : null,
+    reason: str(r.reason) || null,
+    explanation: str(r.explanation) || null,
+    status: REPORT_STATUSES.find((status) => status === r.status) ?? "open",
+    resolver: r.resolver ? mapSummary(r.resolver as Raw) : null,
+    note: str(r.note) || null,
+    resolved_at: str(r.resolved_at) || null,
+    created_at: str(r.created_at),
+  };
+}
+
+// open ones oldest first, closed ones newest first, 20 a page, needs report.manage
+export async function fetchReports(
+  fetchFn: Fetch,
+  sessionKey: string,
+  status: ReportStatus,
+  target: ReportTarget | null,
+  page: number,
+): Promise<Paged<Report> | null> {
+  const json = await getJson(
+    fetchFn,
+    `${API_URL}/v1/reports?${query({ status, target_type: target ?? undefined, page })}`,
+    auth(sessionKey),
+  );
+  return paged(json, mapReport);
+}
+
+// reports about the chart itself, newest first, needs report.manage
+export async function fetchChartReports(fetchFn: Fetch, id: string, sessionKey: string): Promise<Report[] | null> {
+  const list = await getList(fetchFn, `${API_URL}/v1/charts/${id}/reports`, auth(sessionKey));
+  return list ? list.map(mapReport) : null;
+}
+
+// needs chart.tier
+export async function fetchChartSpotlight(fetchFn: Fetch, id: string, sessionKey: string): Promise<ChartSpotlight | null> {
+  const json = await getJson(fetchFn, `${API_URL}/v1/charts/${id}/spotlight`, auth(sessionKey));
+  if (!json) return null;
+  const nominations = (value: unknown) =>
+    rawList(value).map((n) => ({ nominator: mapSummary((n.nominator ?? {}) as Raw), created_at: str(n.created_at) }));
+  return {
+    needed: num(json.needed, 1),
+    own: !!json.own,
+    nominations: nominations(json.nominations),
+    removal_nominations: nominations(json.removal_nominations),
+  };
+}
+
+// public charts with a nomination that aren't spotlight yet, or spotlight charts nominated for removal,
+// most nominated first, 10 a page, needs chart.tier
+const isResourceKind = (value: unknown): value is ResourceKind => (RESOURCE_KINDS as readonly unknown[]).includes(value);
+
+function mapResource(r: Raw): Resource | null {
+  if (!isResourceKind(r.kind)) return null;
+  const thumbnail = r.thumbnail as Raw | null | undefined;
+  const files: Record<string, string> = {};
+  for (const [field, file] of Object.entries((r.files as Raw | null | undefined) ?? {})) {
+    const url = (file as Raw | null)?.url;
+    if (typeof url === "string") files[field] = url;
+  }
+  return {
+    kind: r.kind,
+    name: str(r.name),
+    official: !!r.official,
+    outdated: !!r.outdated,
+    title: str(r.title),
+    subtitle: str(r.subtitle),
+    description: str(r.description),
+    author: str(r.author),
+    thumbnail: thumbnail && typeof thumbnail.url === "string" ? thumbnail.url : null,
+    files,
+    settings: r.settings && typeof r.settings === "object" && !Array.isArray(r.settings) ? (r.settings as Raw) : {},
+    updated_at: str(r.updated_at),
+  };
+}
+
+// the official resources Sonolus uses by default, all current ones at once
+export async function fetchOfficialResources(fetchFn: Fetch): Promise<Resource[] | null> {
+  const list = await getList(fetchFn, `${API_URL}/v1/resources/official`);
+  return list && list.map(mapResource).filter((resource): resource is Resource => resource !== null);
+}
+
+export async function fetchResource(fetchFn: Fetch, kind: ResourceKind, name: string): Promise<Resource | null> {
+  const json = await getJson(fetchFn, `${API_URL}/v1/resources/${kind}/${encodeURIComponent(name)}`);
+  return json ? mapResource(json) : null;
+}
+
+export async function fetchSpotlightQueue(
+  fetchFn: Fetch,
+  sessionKey: string,
+  page: number,
+  removal: boolean,
+): Promise<Paged<NominatedChart> | null> {
+  const json = await getJson(fetchFn, `${API_URL}/v1/staff/spotlight?page=${page}${removal ? "&removal=true" : ""}`, auth(sessionKey));
+  return paged(json, (n) => ({
+    chart: mapChart(n.chart as Raw),
+    nominations: num(n.nominations),
+    needed: num(n.needed, 1),
+    nominated: !!n.nominated,
+    own: !!n.own,
+    latest: str(n.latest),
+  }));
+}
+
+export const mapProviders = (body: unknown): Provider[] | undefined =>
+  Array.isArray(body) ? PROVIDERS.filter((provider) => body.includes(provider)) : undefined;
+
+export async function fetchConnections(fetchFn: Fetch, sessionKey: string): Promise<ConnectionInfo[] | null> {
+  const list = await getList(fetchFn, `${API_URL}/v1/me/connections`, auth(sessionKey));
+  if (!list) return null;
+  return list.flatMap((c) => {
+    const provider = PROVIDERS.find((p) => p === c.provider);
+    return provider ? [{ provider, display_name: str(c.display_name) || null, linked_at: str(c.linked_at) }] : [];
+  });
+}
+
+export async function fetchSettings(fetchFn: Fetch, sessionKey: string): Promise<AccountSettings | null> {
+  const json = await getJson(fetchFn, `${API_URL}/v1/me/settings`, auth(sessionKey));
+  if (!json) return null;
+  const notifications = json.notifications && typeof json.notifications === "object" ? (json.notifications as Raw) : {};
+  return {
+    collaboration_invites: !!json.collaboration_invites,
+    notifications: Object.fromEntries(Object.entries(notifications).filter((entry): entry is [string, boolean] => typeof entry[1] === "boolean")),
+  };
+}
+
+// only the fields given change, notifications is replaced as a whole
+export function updateSettings(sessionKey: string, changes: Partial<AccountSettings>): Promise<Result> {
+  const json = jsonBody(changes);
+  return send(`${API_URL}/v1/me/settings`, { method: "PATCH", headers: { ...json.headers, ...bearer(sessionKey) }, body: json.body });
+}
+
+export async function fetchMe(fetchFn: Fetch, sessionKey: string): Promise<Account | null> {
+  const json = await getJson(fetchFn, `${API_URL}/v1/me`, auth(sessionKey));
+  return json?.account ? mapAccount(json.account as Raw) : null;
 }
 
 export async function fetchAccountById(fetchFn: Fetch, id: string): Promise<Account | null> {

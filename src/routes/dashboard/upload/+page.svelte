@@ -6,12 +6,12 @@
   import { DEFAULT_LIMITS, fetchLimits, checkLimits } from "$lib/data/limits.js";
   import Button from "$lib/components/button.svelte";
   import Select from "$lib/components/select.svelte";
-  import EmojiTextarea from "$lib/components/emoji-textarea.svelte";
   import FileSlot from "$lib/components/file-slot.svelte";
   import Checklist from "$lib/components/checklist.svelte";
+  import ChartFields from "$lib/components/chart-fields.svelte";
   import { formFailure, uploadRules } from "$lib/data/uploads.js";
   import { session } from "$lib/state/session.svelte";
-  import { uploadChart, type UploadData } from "$lib/data/index.js";
+  import { blankField, emptyChartFields, ratingProblem, uploadChart, type UploadData } from "$lib/data/index.js";
   import { RiArrowLeftLine, RiUpload2Line } from "$lib/icons.js";
 
   const user = $derived(session.user);
@@ -23,12 +23,7 @@
     { value: "UNLISTED", get label() { return t("generic.unlisted"); } },
   ];
 
-  let title = $state("");
-  let artists = $state("");
-  let author = $state("");
-  let rating = $state("");
-  let tags = $state("");
-  let description = $state("");
+  let fields = $state(emptyChartFields());
   let visibility = $state<Visibility>("PRIVATE");
 
   let chartFile = $state<File | null>(null);
@@ -59,11 +54,8 @@
   }
 
   $effect(() => {
-    if (!author && user?.username) author = user.username;
+    if (!fields.author && user?.username) fields.author = user.username;
   });
-
-  const inputClass =
-    "bg-background focus-visible:ring-ring/50 h-10 w-full rounded-xl border px-3 text-sm outline-none focus-visible:ring-2";
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
@@ -74,15 +66,17 @@
     const key = session.sessionKey;
     if (!key) return fail(t("error.unauthorizedBody"));
     if (!chartFile || !jacketFile || !audioFile) return fail(t("upload.filesRequired"));
-    const r = parseInt(rating, 10);
-    if (Number.isNaN(r)) return fail(t("upload.ratingNumber"));
+    const blank = blankField(fields, true);
+    if (blank) return fail(blank);
+    const ratingError = ratingProblem(fields.rating, true, limits.rating.decimal_places);
+    if (ratingError || fields.rating === null) return fail(ratingError ?? t("upload.ratingNumber"));
+    const customTags = [...fields.customTags];
     const problem = checkLimits(limits, {
-      tags: tags.split(",").map((x) => x.trim()).filter(Boolean),
-      rating: r,
+      customTags,
+      rating: fields.rating,
       files: { chart: chartFile, jacket: jacketFile, audio: audioFile, preview: previewFile, background: backgroundFile },
     });
     if (problem) return fail(problem);
-    if (!description.trim()) return fail(t("generic.required", [t("generic.description")]));
     if (!confirmed) {
       checklistInvalid = true;
       await tick();
@@ -92,18 +86,17 @@
 
     submitting = true;
     const data: UploadData = {
-      rating: r,
-      title: title.trim(),
-      artists: artists.trim(),
-      author: author.trim(),
-      description: description.trim(),
+      rating: fields.rating,
+      title: fields.title.trim(),
+      artists: fields.artists.trim(),
+      author: fields.author.trim(),
+      description: fields.description.trim(),
       status: visibility,
       includes_background: !!backgroundFile,
       includes_preview: !!previewFile,
-      tags: tags
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean),
+      tags: [...fields.tags],
+      custom_tags: customTags,
+      ...(fields.difficulty ? { difficulty: fields.difficulty } : {}),
     };
     const res = await uploadChart(key, data, {
       chart_file: chartFile,
@@ -117,7 +110,7 @@
     if (res.ok) {
       goto(res.id ? `/levels/UnCh-${res.id}` : "/dashboard");
     } else {
-      await fail(formFailure(res, { minSeconds: limits.min_music_seconds }));
+      await fail(formFailure(res));
     }
   }
 </script>
@@ -154,41 +147,7 @@
   <form onsubmit={submit} class="space-y-6">
     <fieldset class="bg-card clear-both rounded-2xl border p-5">
       <legend class="float-left mb-4 w-full text-base font-semibold">{t("generic.chartDetails")}</legend>
-      <div class="clear-both grid gap-4 sm:grid-cols-2">
-        <label class="space-y-1.5">
-          <span class="text-sm font-medium">{t("generic.title")}</span>
-          <input type="text" bind:value={title} required maxlength={limits.text.title} class={inputClass} placeholder={t("upload.titlePlaceholder")} />
-        </label>
-        <label class="space-y-1.5">
-          <span class="text-sm font-medium">{t("generic.artists")}</span>
-          <input type="text" bind:value={artists} required maxlength={limits.text.artists} class={inputClass} placeholder={t("upload.artistsPlaceholder")} />
-        </label>
-        <label class="space-y-1.5">
-          <span class="text-sm font-medium">{t("generic.charter")}</span>
-          <input type="text" bind:value={author} required maxlength={limits.text.author} class={inputClass} placeholder={t("upload.charterPlaceholder")} />
-        </label>
-        <label class="space-y-1.5">
-          <span class="text-sm font-medium">{t("generic.rating")}</span>
-          <input type="number" inputmode="numeric" min={limits.rating.min} max={limits.rating.max} bind:value={rating} required class={inputClass} placeholder={t("upload.ratingPlaceholder")} />
-        </label>
-        <div class="space-y-1.5 sm:col-span-2">
-          <label class="block space-y-1.5">
-            <span class="text-sm font-medium">{t("generic.tags")} <span class="text-muted-foreground font-normal">{t("generic.optional")}</span></span>
-            <input type="text" bind:value={tags} class={inputClass} placeholder={t("generic.commaSeparatedTags")} />
-          </label>
-        </div>
-        <div class="space-y-1.5 sm:col-span-2">
-          <span class="text-sm font-medium">{t("generic.description")}</span>
-          <EmojiTextarea
-            bind:value={description}
-            maxlength={limits.text.description}
-            rows={4}
-            class="bg-background focus-visible:ring-ring/50 w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus-visible:ring-2"
-            placeholder={t("upload.descriptionPlaceholder")}
-            required
-          />
-        </div>
-      </div>
+      <ChartFields bind:values={fields} {limits} descriptionRequired placeholders />
     </fieldset>
 
     <fieldset class="bg-card clear-both rounded-2xl border p-5">

@@ -5,6 +5,7 @@ import { DEFAULT_LANGUAGE, LANGUAGE_COOKIE, LANGUAGES, isLanguage, matchLanguage
 // paths of the old site that moved
 function movedPath(pathname: string): string | null {
   if (/^\/DMCA\/?$/.test(pathname)) return "/dmca";
+  if (/^\/dashboard\/notifications\/?$/.test(pathname)) return "/notifications";
   const user = pathname.match(/^\/user\/([^/]+)\/?$/);
   return user ? `/users/${user[1]}` : null;
 }

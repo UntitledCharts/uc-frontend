@@ -10,7 +10,8 @@
 
   const VARIANTS: Record<ButtonVariant, string> = {
     default: "btn-primary",
-    outline: "btn-outline",
+    // daisyui's outline hover drops the border and fills with the page colour; keep the border and tint it instead
+    outline: "btn-outline hover:border-current hover:bg-foreground/10 hover:text-foreground",
     ghost: "btn-ghost",
     secondary: "btn-secondary",
     destructive: "btn-error btn-outline",

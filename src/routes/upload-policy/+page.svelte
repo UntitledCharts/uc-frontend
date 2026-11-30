@@ -22,7 +22,7 @@
     t("uploadPolicy.correctMetadata"),
   ]);
 
-  const fileKinds: { kind: Exclude<FileKind, "avatar" | "banner">; label: string }[] = [
+  const fileKinds: { kind: Extract<FileKind, "chart" | "jacket" | "audio" | "preview" | "background">; label: string }[] = [
     { kind: "chart", label: "generic.chartFile" },
     { kind: "jacket", label: "generic.jacket" },
     { kind: "audio", label: "generic.musicFile" },

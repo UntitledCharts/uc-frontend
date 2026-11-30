@@ -1,0 +1,59 @@
+{
+  "default": "noto",
+  "groups": {
+    "en": { "langs": ["en"], "sample": "Aa" },
+    "fr": { "langs": ["fr"], "sample": "Çç" },
+    "it": { "langs": ["it"], "sample": "Àà" },
+    "pt": { "langs": ["pt"], "sample": "Ãã" },
+    "ru": { "langs": ["ru"], "sample": "Жж" },
+    "vi": { "langs": ["vi"], "sample": "Ăơ" },
+    "zh-Hans": { "langs": ["zh-Hans", "zh-CN", "zh-SG"], "sample": "字体" },
+    "zh-Hant": { "langs": ["zh-Hant", "zh-TW", "zh-HK", "zh-MO"], "sample": "字體" },
+    "ja": { "langs": ["ja"], "sample": "あア" },
+    "ko": { "langs": ["ko"], "sample": "가나" },
+    "th": { "langs": ["th"], "sample": "กข" }
+  },
+  "fonts": {
+    "noto": {
+      "names": {
+        "en": "Noto Sans",
+        "fr": "Noto Sans",
+        "it": "Noto Sans",
+        "pt": "Noto Sans",
+        "ru": "Noto Sans",
+        "vi": "Noto Sans",
+        "zh-Hans": "思源黑体",
+        "zh-Hant": "思源黑體",
+        "ja": "Noto Sans JP",
+        "ko": "Noto Sans KR",
+        "th": "Noto Sans Thai"
+      },
+      "official": {
+        "en": "Noto Sans",
+        "fr": "Noto Sans",
+        "it": "Noto Sans",
+        "pt": "Noto Sans",
+        "ru": "Noto Sans",
+        "vi": "Noto Sans",
+        "zh-Hans": "Noto Sans SC",
+        "zh-Hant": "Noto Sans TC",
+        "ja": "Noto Sans JP",
+        "ko": "Noto Sans KR",
+        "th": "Noto Sans Thai"
+      },
+      "stacks": {
+        "en": ["Noto Sans", "Noto Sans JP Fallback", "Noto Sans CJK SC Fallback", "Noto Sans Thai", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        "fr": ["Noto Sans", "Noto Sans JP Fallback", "Noto Sans CJK SC Fallback", "Noto Sans Thai", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        "it": ["Noto Sans", "Noto Sans JP Fallback", "Noto Sans CJK SC Fallback", "Noto Sans Thai", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        "pt": ["Noto Sans", "Noto Sans JP Fallback", "Noto Sans CJK SC Fallback", "Noto Sans Thai", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        "ru": ["Noto Sans", "Noto Sans JP Fallback", "Noto Sans CJK SC Fallback", "Noto Sans Thai", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        "vi": ["Noto Sans", "Noto Sans JP Fallback", "Noto Sans CJK SC Fallback", "Noto Sans Thai", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        "zh-Hans": ["Noto Sans CJK SC", "Noto Sans Thai", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        "zh-Hant": ["Noto Sans TC", "Noto Sans JP Fallback", "Noto Sans CJK SC Fallback", "Noto Sans Thai", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        "ja": ["Noto Sans JP", "Noto Sans CJK SC Fallback", "Noto Sans Thai", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        "ko": ["Noto Sans KR", "Noto Sans JP Fallback", "Noto Sans CJK SC Fallback", "Noto Sans Thai", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        "th": ["Noto Sans Thai", "Noto Sans", "Noto Sans JP Fallback", "Noto Sans CJK SC Fallback", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"]
+      }
+    }
+  }
+}

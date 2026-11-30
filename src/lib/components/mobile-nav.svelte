@@ -3,6 +3,7 @@
   import { page } from "$app/state";
   import { cn } from "$lib/utils.js";
   import { session } from "$lib/state/session.svelte";
+  import UnreadBadge from "./unread-badge.svelte";
   import {
     RiHome5Line,
     RiHome5Fill,
@@ -19,16 +20,16 @@
   const isHome = $derived(path === "/");
   const isBrowse = $derived(path.startsWith("/browse"));
   const isDashboard = $derived(path === "/dashboard");
-  const isNotifications = $derived(path.startsWith("/dashboard/notifications"));
+  const isNotifications = $derived(path.startsWith("/notifications"));
 
   const tab = "flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors";
 </script>
 
 <nav
   aria-label={t("nav.primary")}
-  class="bg-background/85 supports-backdrop-filter:bg-background/70 fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+  class="bg-card/90 supports-backdrop-filter:bg-card/75 fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
 >
-  <div class={cn("mx-auto grid h-16 max-w-md", session.isLoggedIn ? "grid-cols-5" : "grid-cols-2")}>
+  <div class={cn("mx-auto grid h-16", session.isLoggedIn ? "max-w-md grid-cols-5" : "max-w-md grid-cols-2")}>
     <a href="/" aria-current={isHome ? "page" : undefined} class={cn(tab, isHome ? "text-primary" : "text-muted-foreground")}>
       {#if isHome}<RiHome5Fill class="size-6" />{:else}<RiHome5Line class="size-6" />{/if}
       {t("generic.home")}
@@ -56,11 +57,14 @@
       </a>
 
       <a
-        href="/dashboard/notifications"
+        href="/notifications"
         aria-current={isNotifications ? "page" : undefined}
         class={cn(tab, isNotifications ? "text-primary" : "text-muted-foreground")}
       >
-        {#if isNotifications}<RiNotification3Fill class="size-6" />{:else}<RiNotification3Line class="size-6" />{/if}
+        <span class="relative">
+          {#if isNotifications}<RiNotification3Fill class="size-6" />{:else}<RiNotification3Line class="size-6" />{/if}
+          <UnreadBadge count={session.unread} class="absolute -top-1 -right-2.5 ring-2 ring-card" />
+        </span>
         {t("generic.notifications")}
       </a>
     {/if}

@@ -13,13 +13,23 @@
     "notifications": "Notifications",
     "cancel": "Cancel",
     "charts": "Charts",
+    "users": "Users",
+    "account": "Account",
+    "permissions": "Permissions",
     "staffPicks": "Staff picks",
     "staffPick": "Staff Pick",
+    "spotlight": "Spotlight",
+    "engines": "Engines",
+    "soundEffects": "Sound Effects",
+    "skins": "Skins",
+    "particles": "Particles",
     "order": "Order",
     "rating": "Rating",
+    "difficulty": "Difficulty",
     "likes": "Likes",
     "tags": "Tags",
     "commaSeparatedTags": "Comma-separated tags",
+    "customTags": "Custom Tags",
     "newest": "Newest",
     "charter": "Charter",
     "share": "Share",
@@ -47,6 +57,8 @@
     "by": "by {1}",
     "levelShort": "Lv",
     "apply": "Apply",
+    "open": "Open",
+    "send": "Send",
     "zoom": "Zoom",
     "close": "Close",
     "insertEmoji": "Insert emoji",
@@ -61,6 +73,8 @@
     "filters": "Filters",
     "sort": "Sort",
     "all": "All",
+    "any": "Any",
+    "none": "None",
     "public": "Public",
     "unlisted": "Unlisted",
     "private": "Private",
@@ -69,13 +83,19 @@
     "reset": "Reset",
     "remove": "Remove",
     "removing": "Removing...",
+    "removeItem": "Remove {1}",
     "clear": "Clear",
     "grid": "Grid",
     "list": "List",
     "gridView": "Grid view",
     "listView": "List view",
+    "simple": "Simple",
+    "advanced": "Advanced",
     "replace": "Replace",
+    "replays": "Replays",
     "title": "Title",
+    "subtitle": "Subtitle",
+    "author": "Author",
     "artists": "Artists",
     "saving": "Saving...",
     "saveChanges": "Save changes",
@@ -85,6 +105,7 @@
     "musicFile": "Music file",
     "musicPreview": "Music preview",
     "optional": "(optional)",
+    "other": "Other",
     "backgroundImage": "Background image",
     "uploading": "Uploading...",
     "errorSummary": "There is a problem:",
@@ -94,7 +115,6 @@
     "play": "Play",
     "posting": "Posting...",
     "confirmRequired": "Please confirm all the required notices before continuing.",
-    "textTooLong": "{1} can be up to {2} characters.",
     "readMore": "Read more",
     "readLess": "Read less",
     "back": "Back",
@@ -104,11 +124,13 @@
     "authorized": "Authorized",
     "authorizing": "Authorizing...",
     "authorize": "Authorize",
-    "workInProgress": "Work In Progress",
-    "workInProgressBody": "This is a work in progress that will be implemented in the future!",
     "required": "{1} is required.",
     "pageOf": "Page {1} of {2}",
-    "cropHint": "Drag to move, use the slider to zoom"
+    "cropHint": "Drag to move, use the slider to zoom",
+    "deletedAccount": "Deleted account",
+    "note": "Note",
+    "sending": "Sending...",
+    "perPage": "Per page"
   },
   "ads": {
     "advertisement": "Advertisement"
@@ -122,11 +144,298 @@
     "unmod": "Remove moderator",
     "makeAdmin": "Make admin",
     "unadmin": "Remove admin",
-    "confirm": "{1}: {2}?"
+    "confirm": "{1}: {2}?",
+    "dashboard": "Staff dashboard",
+    "openChart": "Open a chart",
+    "openChartHint": "Paste a chart ID or link.",
+    "chartIdPlaceholder": "UnCh-... or a chart link",
+    "invalidChartId": "That isn't a chart ID or link.",
+    "reviewQueue": "Review queue",
+    "reviewQueueHint": "Public charts that need review; oldest first.",
+    "queueEmpty": "Nothing left to review. Yay!",
+    "viewChartPage": "View chart page",
+    "openInDashboard": "Open in staff dashboard",
+    "revisionShort": "Rev. {1}",
+    "revision": "Revision {1}",
+    "current": "Current",
+    "changed": "Changed",
+    "firstUpload": "First upload",
+    "noReviews": "No reviews yet.",
+    "history": "History",
+    "review": "Review",
+    "reviewHint": "Create a review for the current revision ({1}). When the charter changes the files, title, artists, level, difficulty or tags, this chart will return to the review queue with a new revision. Add a note about any disciplinary actions taken (like a chart deletion or an unlist/private) even if a charter requested it themselves (just say like \"Change requested by chart author.\").",
+    "reviewNote": "Note",
+    "markReviewed": "Mark as reviewed",
+    "updateReview": "Update review",
+    "removeReview": "Remove review",
+    "reviewedByYou": "You reviewed this revision.",
+    "nextInQueue": "Next in queue",
+    "notPublic": "Only public charts can be reviewed.",
+    "ownReview": "You can't review your own charts or charts you collaborate on.",
+    "detailsHint": "Staff edits won't update the revision number.",
+    "reviewedEvent": "Reviewed this revision",
+    "visibilityChanged": "Changed visibility from {1} to {2}",
+    "noticeSet": "Wrote a moderator notice",
+    "noticeRemoved": "Removed the moderator notice",
+    "scheduleSet": "Scheduled the release for {1}",
+    "scheduleMoved": "Moved the release from {1} to {2}",
+    "scheduleCancelled": "Cancelled the scheduled release",
+    "scheduledRelease": "Went public due to a scheduled release",
+    "adminKey": "Admin key",
+    "openUser": "Open a user",
+    "openUserHint": "Paste a handle, account ID or profile link.",
+    "accountPlaceholder": "Handle, account ID or profile link",
+    "invalidAccount": "That isn't a handle, account ID or profile link.",
+    "notFound": "This account was not found.",
+    "selfTarget": "You can't do this to your own account.",
+    "outranked": "You can only do this to accounts with less permissions than you.",
+    "joined": "Joined {1}",
+    "banned": "Banned",
+    "pendingDeletion": "Pending deletion",
+    "moderation": "Moderation",
+    "banTitle": "Ban {1}?",
+    "banBody": "They will be signed out and lose all access until they're unbanned. They will be removed from any collaborations they have.",
+    "banDelete": "Also schedule their account and everything they uploaded for deletion",
+    "unbanTitle": "Unban {1}?",
+    "unbanBody": "This also cancels any scheduled deletions they may have, and adds them back to their collaborations.",
+    "typeToConfirm": "Type {1} to confirm.",
+    "permissions": "Staff permissions",
+    "permissionsHint": "You can only grant or revoke permissions that you also have.",
+    "badges": "Badges",
+    "sendNotification": "Send a notification",
+    "notificationContent": "Message",
+    "notificationSent": "Notification sent.",
+    "allChartsHint": "Includes unlisted and private charts.",
+    "noCharts": "No charts found.",
+    "noComments": "No comments found.",
+    "records": "Leaderboard records",
+    "noRecords": "No records found.",
+    "deleteRecord": "Delete record",
+    "deleteRecordTitle": "Delete this leaderboard record?",
+    "deleted": "Deleted",
+    "deletedAt": "This chart was deleted {1}.",
+    "restore": "Restore chart",
+    "staffActions": "Staff actions",
+    "aboutAccount": "Actions to this account",
+    "byAccount": "Actions by this account",
+    "log": "Staff log",
+    "logHint": "All staff actions.",
+    "noActions": "No staff actions.",
+    "actor": "Done by",
+    "action": "Action",
+    "targetType": "Target type",
+    "targetId": "Target ID",
+    "since": "From",
+    "until": "Until",
+    "actions": {
+      "visibility_change": "Changed visibility",
+      "schedule_change": "Changed scheduled release",
+      "notice": "Changed moderator notice",
+      "chart_tier": "Changed staff pick",
+      "edit_metadata": "Edited chart details",
+      "review": "Reviewed chart",
+      "unreview": "Removed review",
+      "delete": "Deleted chart",
+      "undelete": "Restored chart",
+      "chart_purge": "Hard deleted chart",
+      "comment_delete": "Deleted comment",
+      "leaderboard_delete": "Deleted record",
+      "ban": "Changed ban",
+      "account_delete": "Deleted account",
+      "permission_grant": "Granted permission",
+      "permission_revoke": "Revoked permission",
+      "badge_grant": "Gave badge",
+      "badge_revoke": "Removed badge",
+      "report_resolve": "Resolved report",
+      "report_dismiss": "Dismissed report",
+      "spotlight_nominate": "Nominated for spotlight",
+      "spotlight_withdraw": "Withdrew spotlight nomination",
+      "spotlight_removal_nominate": "Nominated for spotlight removal",
+      "spotlight_removal_withdraw": "Withdrew spotlight removal nomination",
+      "resource_edit": "Edited resource details",
+      "resource_files": "Replaced resource files",
+      "resource_delete": "Deleted resource"
+    },
+    "targets": {
+      "chart": "Chart",
+      "comment": "Comment",
+      "record": "Record",
+      "replay": "Replay",
+      "report": "Report",
+      "resource": "Resource"
+    },
+    "roles": "Roles",
+    "includedBy": "Included with {1}",
+    "noBadges": "No badges.",
+    "elevated": "Elevated Users",
+    "elevatedHint": "A list of users with elevated permissions.",
+    "noElevated": "No elevated accounts.",
+    "hardDelete": "Hard delete immediately. Cannot be restored.",
+    "hardDeleteTitle": "Hard delete {1} immediately?",
+    "hardDeleteBody": "This immediately deletes their account and all data and files (cannot be restored).",
+    "hardDeleteConfirm": "Delete now",
+    "reports": "Reports",
+    "reportsHint": "Reports that need to be reviewed; oldest first.",
+    "reportStatusLabel": "Status",
+    "reportStatus": {
+      "open": "Open",
+      "resolved": "Resolved",
+      "dismissed": "Dismissed"
+    },
+    "noReports": "No reports.",
+    "reportedBy": "Reported by {1}",
+    "reportedEvent": "Reported this chart: {1}",
+    "commentGone": "This comment no longer exists.",
+    "replayGone": "This replay no longer exists.",
+    "resolve": "Resolve",
+    "dismiss": "Dismiss",
+    "reportClosed": "This report was already closed.",
+    "spotlightHint": "Charts that are being nominated for the spotlight.",
+    "nominationsTab": "Nominations",
+    "removalNominationsTab": "Removal Nominations",
+    "removalHint": "Spotlight charts that are being nominated for removal.",
+    "spotlightEmpty": "No charts have pending nominations.",
+    "removalEmpty": "No spotlight charts have pending removal nominations.",
+    "officialResources": "Official Resources",
+    "officialResourcesHint": "Official resources used by default in Sonolus.",
+    "officialResourcesEmpty": "No official resources of this type.",
+    "spotlightNeeded": "A chart becomes a spotlight chart once {1} staff nominate it.",
+    "removalNeeded": "A spotlight chart becomes a staff pick again if {1} staff nominate its removal.",
+    "nominationCount": "{1} / {2} nominations",
+    "removalCount": "{1} / {2} removal nominations",
+    "noNominations": "No nominations yet.",
+    "noRemovalNominations": "No removal nominations yet.",
+    "nominate": "Nominate",
+    "nominateRemoval": "Nominate Removal",
+    "forceSpotlight": "Force Spotlight",
+    "withdraw": "Withdraw",
+    "inSpotlight": "Spotlight Chart",
+    "alreadySpotlight": "This chart is already a spotlight chart.",
+    "notSpotlight": "This chart is not a spotlight chart.",
+    "tier": "Tier",
+    "severityHint": "Critical notifications block access in Sonolus and show a permanent banner on the website until it's read (use for important notices or issues only)."
+  },
+  "report": {
+    "action": "Report",
+    "chartTitle": "Report chart",
+    "commentTitle": "Report comment",
+    "replayTitle": "Report replay",
+    "hint": "Please ensure your report is accurate. Improper reports may lead to bans.",
+    "replayHint": "Please explain what's wrong with this replay.",
+    "reason": "Reason",
+    "explanation": "Explanation",
+    "send": "Send report",
+    "sentTitle": "Report sent",
+    "sentBody": "Thanks! Your report will be reviewed soon.",
+    "tooMany": "You already have {1} open reports. Please wait for staff to review them. If there is anything urgent, open a ticket in our Discord.",
+    "reasons": {
+      "chart": {
+        "inappropriate": "Inappropriate content",
+        "stolen": "Stolen chart",
+        "official": "Contains or is an official chart",
+        "incomplete": "Incomplete/WIP/test chart",
+        "broken": "Broken or unplayable",
+        "wrong_info": "Wrong title, artist or level",
+        "missing_tag": "Missing tag (provide in explanation)"
+      },
+      "comment": {
+        "harassment": "Harassment",
+        "hate": "Hate speech/Slurs",
+        "spam": "Spam/Advertising",
+        "inappropriate": "Inappropriate content"
+      }
+    }
+  },
+  "notifications": {
+    "unreadCount_singular": "{1} unread notification",
+    "unreadCount_plural": "{1} unread notifications",
+    "emptyTitle": "Nothing here yet",
+    "emptyBody": "Messages from staff and updates about your charts, comments and replays show up here.",
+    "kindsLabel": "Notification types",
+    "kinds": {
+      "comments": "Comments / Replays",
+      "staff": "Staff Notifications"
+    },
+    "emptyFiltered": "No notifications found. Check your filters.",
+    "delete": "Delete notification",
+    "deleteTitle": "Delete this notification?",
+    "unreadOnly": "Unread Only",
+    "viewAll": "View all",
+    "deletedComment": "Your comment",
+    "severityLabel": "Severity",
+    "severity": {
+      "critical": "Critical",
+      "important": "Important",
+      "moderate": "Moderate",
+      "informational": "Info"
+    },
+    "criticalBanner_singular": "You have {1} notification that needs your attention.",
+    "criticalBanner_plural": "You have {1} notifications that need your attention.",
+    "readNow": "Read now",
+    "fallback": {
+      "title": "New notification",
+      "body": "This notification can't be shown on this version of the site. Try reloading the page."
+    },
+    "templates": {
+      "account_banned": {
+        "title": "Your account was banned",
+        "body": "Your account was banned for breaking our rules.",
+        "bodyDeletion": "Your account was banned for breaking our rules and will be automatically permanently deleted soon."
+      },
+      "chart_deleted": {
+        "title": "Your chart was deleted",
+        "body": "Your chart \"{chart}\" was deleted. This is usually due to violating our upload rules. Please review our chart upload guidelines for more information."
+      },
+      "chart_visibility": {
+        "title": "Your chart's visibility was changed",
+        "body": "The visibility of your chart \"{chart}\" has been updated to {status}. This is usually because it broke our upload policies, so please review it to see why this change was necessary. If you fix your chart to comply, you can change it back to Public."
+      },
+      "comment_deleted": {
+        "title": "Your comment was deleted",
+        "body": "Your comment on \"{chart}\" was deleted. This is usually because it violated our comment policy.",
+        "bodyNoChart": "Your comment was deleted. This is usually because it violated our comment policy."
+      },
+      "replay_deleted": {
+        "title": "Your leaderboard score was deleted",
+        "body": "Your leaderboard score on the chart \"{chart}\" was deleted. This is usually because you violated our rules."
+      },
+      "chart_metadata": {
+        "title": "Staff edited your chart",
+        "body": "Staff changed some details of your chart \"{chart}\": {fields}.\n\nThis may be due to a violation of our upload policy, but is more likely minor adjustments."
+      },
+      "staff_pick": {
+        "title": "Your chart was Staff Picked!",
+        "body": "Staff picked your chart \"{chart}\". It now shows up in Staff Picks. Congratulations!"
+      },
+      "collaboration_invite": {
+        "title": "Collaboration invite",
+        "body": "{inviter} invited you to collaborate on \"{chart}\".",
+        "expires": "This invite expires {1}."
+      },
+      "report_sent": {
+        "title": "Your report was sent",
+        "chart": "Thanks! Your report on the chart \"{chart}\" will be reviewed soon.",
+        "comment": "Thanks! Your report on a comment on \"{chart}\" will be reviewed soon.",
+        "replay": "Thanks! Your report on a replay on \"{chart}\" will be reviewed soon."
+      },
+      "report_dismissed": {
+        "title": "Your report was dismissed",
+        "chart": "Staff reviewed your report on the chart \"{chart}\" and found no issues. If you wish to follow up, please open a ticket in our Discord.",
+        "comment": "Staff reviewed your report on a comment on \"{chart}\" and found no issues. If you wish to follow up, please open a ticket in our Discord.",
+        "replay": "Staff reviewed your report on a replay on \"{chart}\" and found no issues. If you wish to follow up, please open a ticket in our Discord."
+      },
+      "report_resolved": {
+        "title": "Your report was resolved",
+        "chart": "Staff reviewed your report on the chart \"{chart}\" and has taken action. Thanks for reporting it!",
+        "comment": "Staff reviewed your report on a comment on \"{chart}\" and has taken action. Thanks for reporting it!",
+        "replay": "Staff reviewed your report on a replay on \"{chart}\" and has taken action. Thanks for reporting it!"
+      }
+    }
   },
   "deleteChart": {
     "title": "Delete this chart?",
     "body": "The chart, replays and comments will be deleted. This can't be undone.",
+    "staffBody": "The chart, replays, and comments will be deleted. This can be undone for a short time period only.",
     "typeToConfirm": "Type {1} to confirm"
   },
   "externalLink": {
@@ -141,6 +450,8 @@
     "homeAria": "UntitledCharts home",
     "primary": "Primary",
     "myProfile": "My profile",
+    "staff": "Staff",
+    "staffDashboard": "Staff Dashboard",
     "profileMenu": "Profile menu",
     "openProfileMenu": "Open profile menu"
   },
@@ -201,7 +512,6 @@
   "search": {
     "random": "Random",
     "quick": "Quick",
-    "advanced": "Advanced",
     "ascending": "Ascending",
     "descending": "Descending",
     "alphabetical": "Alphabetical",
@@ -232,8 +542,6 @@
     "hours": "Hours",
     "mins": "Mins",
     "secs": "Secs",
-    "makeStaffPick": "Make Staff Pick",
-    "removeStaffPick": "Remove Staff Pick",
     "chartedByLabel": "Charted by",
     "levelLabel": "Level",
     "published": "Published",
@@ -257,6 +565,7 @@
     "copyright": "© 2025 - {1} UntitledCharts"
   },
   "login": {
+    "pageTitle": "Log in to UntitledCharts",
     "logInWithSonolus": "Log in with Sonolus",
     "waitingForConfirmation": "Waiting for confirmation...",
     "cancelLogin": "Cancel login",
@@ -264,13 +573,123 @@
     "sessionExpiredTitle": "Your session expired",
     "sessionExpiredBody": "You've been logged out. Log in again to keep using your account.",
     "logInAgain": "Log in again",
-    "approveOnSonolus": "Approve the login on Sonolus."
+    "approveOnSonolus": "Approve the login on Sonolus.",
+    "logInWith": "Log in with {1}",
+    "or": "or"
+  },
+  "connections": {
+    "signingIn": "Logging you in with {1}...",
+    "linking": "Linking your {1} account...",
+    "failedTitle": "That didn't work",
+    "cancelled": "Your attempt to link to {1} was cancelled.",
+    "needsLogin": "You're not logged in (did your session expire?).",
+    "notLinked": "No account for this {1} account found. Log in with Sonolus first to link {1} in your Settings.",
+    "alreadyLinked": "This {1} account is already linked to another account.",
+    "expired": "This took too long. Please try again.",
+    "invalid": "Failed to link. Please try again.",
+    "exchangeFailed": "We didn't get a confirmation from {1}. Please try again."
   },
   "badges": {
-    "owner": "Owner of the platform",
-    "admin": "Administrator of the platform",
-    "mod": "Moderator of the platform",
-    "developer": "Developer of the platform"
+    "owner": {
+      "name": "Owner",
+      "description": "Owner of the platform"
+    },
+    "admin": {
+      "name": "Administrator",
+      "description": "Administrator of the platform"
+    },
+    "mod": {
+      "name": "Moderator",
+      "description": "Moderator of the platform"
+    },
+    "developer": {
+      "name": "Developer",
+      "description": "Developer of the platform"
+    },
+    "translator": {
+      "name": "Translator",
+      "description": "A translator for the platform"
+    }
+  },
+  "permissions": {
+    "role_superadmin": "Grants every staff permission.",
+    "role_admin": "Grants administrator permissions.",
+    "role_mod": "Grants moderator permissions.",
+    "chart_visibility": "Change any chart's visibility, publish without a preview, and leave moderator notices.",
+    "chart_delete": "Delete any chart.",
+    "chart_restore": "Restore deleted charts.",
+    "chart_hard_delete": "Hard delete charts immediately (unrestorable).",
+    "chart_view_hidden": "See private and deleted charts.",
+    "chart_tier": "Modify chart tiers and nominate for spotlight.",
+    "chart_force_spotlight": "Forcefully mark a chart as a Spotlight chart without going through the nomination process.",
+    "chart_review": "Review charts and see their revision history.",
+    "chart_metadata": "Edit any chart's metadata.",
+    "comment_delete": "Delete any comment and read deleted comments.",
+    "leaderboard_delete": "Delete leaderboard records.",
+    "notification_send": "Send notifications to accounts.",
+    "report_manage": "View and close reports from users.",
+    "account_ban": "Ban and unban accounts.",
+    "account_delete": "Schedule an account for deletion when banning it.",
+    "staff_manage": "Grant and revoke staff permissions.",
+    "badge_manage": "Grant and remove user badges.",
+    "resources_moderate": "Edit and delete resources uploaded by users.",
+    "resources_official": "Edit official resources and their files.",
+    "staff_log": "View staff action log.",
+    "account_hard_delete": "Hard delete accounts immediately (unrestorable)."
+  },
+  "tags": {
+    "epilepsy_warning": {
+      "name": "Epilepsy",
+      "description": "Has flashing lights or fast-moving effects that may affect people with photosensitive epilepsy."
+    },
+    "multi_finger": {
+      "name": "Multi-Finger Recommended",
+      "description": "Best played with more than two fingers, but can be played with two fingers or less."
+    },
+    "fingers_3": {
+      "name": "3 Fingers",
+      "description": "Made to be played with three fingers."
+    },
+    "fingers_4": {
+      "name": "4 Fingers",
+      "description": "Made to be played with four fingers."
+    },
+    "fingers_5": {
+      "name": "5 Fingers",
+      "description": "Made to be played with five fingers."
+    },
+    "fingers_6_plus": {
+      "name": "6+ Fingers",
+      "description": "Made to be played with six or more fingers."
+    },
+    "gimmick": {
+      "name": "Gimmick",
+      "description": "Uses visual tricks or unusual note effects."
+    },
+    "showcase": {
+      "name": "Showcase Chart",
+      "description": "Made to show off visuals or effects more than to be played."
+    },
+    "stamina": {
+      "name": "Stamina Chart",
+      "description": "Long stretches of fast/dense notes that test stamina and endurance."
+    },
+    "crosshand": {
+      "name": "Crosshand",
+      "description": "Includes sections that are meant to use crosshand techniques."
+    },
+    "long": {
+      "name": "Long Chart",
+      "description": "Charts that are over 3 minutes long."
+    },
+    "short": {
+      "name": "Short Chart",
+      "description": "Charts that are under 1 minute long."
+    },
+    "dynamic_stages": {
+      "name": "Dynamic Stages",
+      "description": "Charts that use dynamic stage features (such as stage changes or camera changes)."
+    }
   },
   "error": {
     "notFound": "URL not found. You may not have access, or need to login.",
@@ -341,12 +760,14 @@
     "goodJudge": "Good",
     "missJudge": "Miss",
     "speed": "Speed",
-    "you": "You"
+    "you": "You",
+    "recordOptions": "Record options"
   },
   "settings": {
-    "subtitle": "Manage your account settings and preferences.",
     "accountSignedOut": "Log in to edit your profile and manage authorized apps.",
+    "profile": "Profile",
     "appearance": "Appearance",
+    "theme": "Theme",
     "accent": "Accent color",
     "accentHint": "Recolor buttons, links and highlights across the site.",
     "languageHint": "Choose the language for the site. Untranslated text will use English.",
@@ -370,7 +791,20 @@
     "bioPlaceholder": "Tell people about your charts... type : for emojis",
     "themeLight": "Light",
     "themeDark": "Dark",
-    "themeSystem": "System"
+    "themeSystem": "System",
+    "connections": "Connections",
+    "connectionsHint": "Link other accounts.",
+    "link": "Link",
+    "unlink": "Unlink",
+    "linkedAt": "Linked {1}",
+    "notLinked": "Not linked",
+    "notificationReports": "Reports",
+    "notificationReportsHint": "Choose what notifications you get about reports.",
+    "notificationTemplates": {
+      "report_sent": "When I make a report",
+      "report_dismissed": "When my report is dismissed",
+      "report_resolved": "When my report is resolved"
+    }
   },
   "browse": {
     "resetFilters": "Reset filters",
@@ -382,6 +816,8 @@
     "type": "Type",
     "searchType": "Search type",
     "staffPicksOnly": "Staff picks only",
+    "ratedCharts": "Rated Charts",
+    "unrated": "Unrated",
     "likedByMe": "Liked by me",
     "clearSearch": "Clear search",
     "onThisPage_singular": "{1} chart on this page",
@@ -392,7 +828,18 @@
     "searchPlaceholder": "Search charts, songs, charters...",
     "titlePlaceholder": "Search in titles...",
     "artistsPlaceholder": "Search in artists...",
-    "descriptionPlaceholder": "Search in descriptions..."
+    "descriptionPlaceholder": "Search in descriptions...",
+    "tagFilterMode": "Tag filter mode",
+    "tagChipsHint": "Pick a tag once to require it, again to exclude it, and once more to clear it.",
+    "tagRequired": "{1} (required)",
+    "tagExcluded": "{1} (excluded)",
+    "groupMatch": "Group match",
+    "allOf": "All of",
+    "anyOf": "Any of",
+    "includeTag": "Include",
+    "excludeTag": "Exclude",
+    "addGroup": "Add group",
+    "removeGroup": "Remove group"
   },
   "replay": {
     "pageTitle": "Replay of {1}",
@@ -417,6 +864,7 @@
     "releaseTime": "Release time",
     "scheduleInPast": "Pick a release time in the future.",
     "previewRequired": "A preview is required.",
+    "difficultyRequired": "A difficulty is required.",
     "forceWithoutPreview": "Force public without preview (staff)",
     "deleteBackgroundTitle": "Delete background image?",
     "deleteBody": "Deletions will be applied when you save. You can upload a new one at any time.",
@@ -424,26 +872,32 @@
     "appliedOnSave": "Will be applied when you save"
   },
   "upload": {
-    "tooManyTags": "Use at most {1} tags.",
-    "tagTooLong": "The tag \"{1}\" is too long. Tags can be up to {2} characters.",
+    "tooManyTags": "Use at most {1} custom tags.",
+    "tagTooLong": "The custom tag \"{1}\" is too long. Custom tags can be up to {2} characters.",
     "ratingRange": "The level has to be between {1} and {2}.",
     "fileTooLarge": "{1} is too large. The limit for this file is {2}.",
     "ratingNumber": "Rating must be a number.",
     "filesRequired": "Chart, jacket and music files are required.",
     "publishLater": "Charts are uploaded as private or unlisted. You can make one public later in the edit page.",
     "rulesTitle": "Before you upload",
-    "rulesHint": "Every chart has to follow these rules, even private and unlisted ones. Tick each one to confirm your chart does.",
+    "rulesHint": "Every chart has to follow these rules (even if they're unlisted or private).",
     "readPolicy": "Read the full upload policy",
     "audioTooShort": "The music file is too short. Songs have to be at least {1} seconds long.",
     "ratingPlaceholder": "e.g. 30",
     "descriptionPlaceholder": "Set a description...",
     "titlePlaceholder": "Chart title",
     "artistsPlaceholder": "Song artist(s)",
-    "charterPlaceholder": "Charter name"
+    "charterPlaceholder": "Charter name",
+    "addTag": "Add tag",
+    "difficultyHint": "Required for a public chart.",
+    "previewTooLong": "The music preview is too long. Previews can be up to {1} seconds long.",
+    "ratingWhole": "The level has to be a whole number.",
+    "ratingPrecision": "The level can have up to {1} decimal places."
   },
   "preview": {
     "scrollSpeed": "Scroll speed",
     "hitEffects": "Hit effects",
+    "resources": "Resources",
     "preview": "Preview",
     "slower": "Slower",
     "faster": "Faster",
@@ -473,7 +927,11 @@
       "avatar": "PNG, JPEG or WebP",
       "banner": "PNG, JPEG or WebP",
       "avatarPremium": "PNG, JPEG, WebP or GIF",
-      "bannerPremium": "PNG, JPEG, WebP or GIF"
+      "bannerPremium": "PNG, JPEG, WebP or GIF",
+      "resourceImage": "PNG",
+      "resourceData": "Gzip JSON",
+      "resourceArchive": "ZIP",
+      "resourceRom": "Any file"
     },
     "bytes": "{1} B",
     "kilobytes": "{1} KB",
@@ -509,16 +967,37 @@
   },
   "visibility": {
     "checklistTitle": "Before you publish",
-    "checklistHint": "Public charts are listed in the catalog for everyone. Tick each statement to confirm it is true.",
     "confirmNotWip": "I confirm this chart is not incomplete, a work in progress chart, or a test chart",
     "confirmNotJoke": "I confirm this is not an impossible or joke chart",
     "confirmNotOfficial": "I confirm this is not an official chart from any rhythm game, unless specifically allowed by the game developers",
     "confirmJacket": "I confirm the jacket I upload is the official jacket for the song (if the song has one)",
     "confirmTitle": "I confirm the song title I'm using is the official title for the song",
+    "confirmNoTagsInTitle": "Ensure there are no tags or difficulties in the song title - use the Tags and Custom Tags feature.",
     "confirmBpm": "I confirm that I am using proper BPMs for my chart (or my best effort)",
+    "confirmDifficulty": "This chart has a difficulty",
     "confirmPreview": "This chart has a music preview",
     "hintPUBLIC": "Shown publicly for everyone.",
     "hintUNLISTED": "Not shown anywhere, but anyone with the link can open it.",
-    "hintPRIVATE": "Only people with read permission can see it."
+    "hintPRIVATE": "Only people with read permission can see it.",
+    "notice": "Moderator notice",
+    "noticeHint": "The charter will see this when they try to make the chart public again, and they have to confirm that they've read the notice. Leave empty to remove.",
+    "noticeNotPublic": "You can't write a notice when making a chart public.",
+    "confirmNotice": "There is a notice from a moderator. Please ensure you've reviewed it and corrected as necessary."
+  },
+  "resources": {
+    "currentFile": "Current file",
+    "noFile": "No file uploaded",
+    "slots": {
+      "thumbnail": "Thumbnail",
+      "data": "Data",
+      "texture": "Texture",
+      "audio": "Audio",
+      "playData": "Play Data",
+      "watchData": "Watch Data",
+      "previewData": "Preview Data",
+      "tutorialData": "Tutorial Data",
+      "configuration": "Configuration",
+      "rom": "ROM"
+    }
   }
 }

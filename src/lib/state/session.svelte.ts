@@ -1,4 +1,4 @@
-import { API_URL, bearer, mapAccount, onUnauthorized, profileUrl, bannerUrl } from "$lib/data/index.js";
+import { API_URL, bearer, mapAccount, onUnauthorized, profileUrl, bannerUrl, STAFF_PERMISSIONS } from "$lib/data/index.js";
 import { browser } from "$app/environment";
 import { SONOLUS_HOST } from "$lib/config.js";
 
@@ -15,6 +15,7 @@ export type SessionUser = {
   handle: number;
   role: UserRole;
   permissions: string[];
+  banned: boolean;
 };
 
 const SESSION_KEY = "session";
@@ -38,8 +39,19 @@ class SessionState {
   popupBlocked = $state(false);
   // the stored session stopped working; the visitor is logged out and told so until they dismiss it
   expired = $state(false);
+  // every unread notification counts in the badge, unread critical ones also show a banner
+  unread = $state(0);
+  unreadCritical = $state(0);
 
-  sessionKey: string | null = null;
+  // reactive, so what an account loaded follows a new key for the same account too
+  sessionKey = $state<string | null>(null);
+
+  // the signed-in account's staff permissions, the api still checks every request
+  can = (permission: string): boolean => !!this.user?.permissions.includes(permission);
+
+  get isStaff(): boolean {
+    return !!this.user?.permissions.some((p) => STAFF_PERMISSIONS.includes(p));
+  }
 
   private loginInterval: ReturnType<typeof setInterval> | null = null;
   private loginResolve: ((value: NewSession | null) => void) | null = null;
@@ -67,17 +79,20 @@ class SessionState {
       this.openLoginWindow();
 
       const session = await this.pollForSession(id, poll_secret);
-      if (!session) return;
-
-      localStorage.setItem(SESSION_KEY, session.key);
-      localStorage.setItem(EXPIRY_KEY, String(session.expiresAt));
-      await this.loadUser(session.key);
+      if (session) await this.signIn(session.key, session.expiresAt);
     } catch {
     } finally {
       this.pending = false;
       this.loginUrl = null;
       this.popupBlocked = false;
     }
+  };
+
+  // stores a new session from any login, Sonolus or a linked provider
+  signIn = async (key: string, expiresAt: number) => {
+    localStorage.setItem(SESSION_KEY, key);
+    localStorage.setItem(EXPIRY_KEY, String(expiresAt));
+    await this.loadUser(key);
   };
 
   // no "noopener" here: with it, window.open always returns null and a blocked popup can't be detected
@@ -143,8 +158,13 @@ class SessionState {
         if (res.status === 401) this.reject(key);
         return;
       }
-      const me = (await res.json()) as { account?: Record<string, unknown> };
+      const me = (await res.json()) as {
+        account?: Record<string, unknown>;
+        unread_notifications?: number;
+        unread_critical_notifications?: number;
+      };
       const account = mapAccount(me.account);
+      this.setUnread(me.unread_notifications ?? 0, me.unread_critical_notifications ?? 0);
 
       this.sessionKey = key;
       this.user = {
@@ -153,12 +173,36 @@ class SessionState {
         handle: account.sonolus_handle,
         role: account.admin ? "Admin" : account.mod ? "Mod" : "User",
         permissions: account.permissions,
+        banned: account.banned,
         avatar: profileUrl(account),
         banner: bannerUrl(account),
         description: account.description,
       };
       this.isLoggedIn = true;
       this.expired = false;
+    } catch {
+    }
+  };
+
+  setUnread = (unread: number, critical: number) => {
+    this.unread = unread;
+    this.unreadCritical = critical;
+  };
+
+  // notifications come in while the site is open, so the counts are asked for again now and then; only
+  // the newest request's answer counts, an older one arriving late would bring back read ones
+  private unreadRequest = 0;
+  refreshUnread = async () => {
+    const key = this.sessionKey;
+    if (!key) return;
+    const mine = ++this.unreadRequest;
+    const current = () => key === this.sessionKey && mine === this.unreadRequest;
+    try {
+      const res = await fetch(`${API_URL}/v1/me`, { headers: bearer(key) });
+      if (!res.ok || !current()) return;
+      const me = (await res.json()) as { unread_notifications?: number; unread_critical_notifications?: number };
+      if (!current()) return;
+      this.setUnread(me.unread_notifications ?? 0, me.unread_critical_notifications ?? 0);
     } catch {
     }
   };
@@ -184,6 +228,7 @@ class SessionState {
     this.sessionKey = null;
     this.isLoggedIn = false;
     this.user = null;
+    this.setUnread(0, 0);
   };
 }
 

@@ -21,10 +21,12 @@
     fetchChartsWindow,
     fetchRandomCharts,
     filtersToApiParams,
+    ratedToParam,
     filtersFromQuery,
     filtersToQuery,
     defaultFilters,
     isDefault,
+    tagFilterToParam,
     type Filters,
     type Chart,
   } from "$lib/data/index.js";
@@ -67,6 +69,7 @@
     [
       filters.searchType,
       filters.staffPick,
+      ratedToParam(filters.rated),
       filters.likedByMe,
       filters.sortBy,
       filters.sortOrder,
@@ -76,7 +79,8 @@
       filters.titleIncludes,
       filters.descriptionIncludes,
       filters.artistsIncludes,
-      filters.tags,
+      filters.difficulty,
+      tagFilterToParam(filters.tagFilter),
       filters.authorHandle,
     ].join("|"),
   );
@@ -117,7 +121,7 @@
   }
 
   function reset() {
-    filters = { ...defaultFilters };
+    filters = defaultFilters();
   }
 </script>
 
@@ -130,7 +134,7 @@
 
 <SiteHeader />
 
-<main class="mx-auto max-w-5xl space-y-4 px-4 py-6 sm:space-y-5 sm:px-6 sm:py-8">
+<main class="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:space-y-5 sm:px-6 sm:py-8">
   <header class="space-y-1">
     <h1 class="font-heading text-xl font-bold tracking-tight sm:text-2xl">{t("generic.browseCharts")}</h1>
   </header>

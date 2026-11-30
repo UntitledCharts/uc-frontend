@@ -15,6 +15,7 @@
   import ChartSection from "$lib/components/chart-section.svelte";
   import ChartSkeleton from "$lib/components/chart-skeleton.svelte";
   import StaffChartPanel from "$lib/components/staff-chart-panel.svelte";
+  import ReportDialog from "$lib/components/report-dialog.svelte";
   import FormattedText from "$lib/components/formatted-text.svelte";
   import ClampedText from "$lib/components/clamped-text.svelte";
   import Seo from "$lib/components/seo.svelte";
@@ -27,6 +28,7 @@
   import { cn } from "$lib/utils.js";
   import { ambientFrom, ambientStyle, tintPage, type Ambient } from "$lib/ambient.js";
   import {
+    fetchChart,
     fetchLeaderboard,
     fetchComments,
     compact,
@@ -42,6 +44,8 @@
     chartFileProxyUrl,
     profileUrl,
     DEFAULT_AVATAR,
+    chartLabels,
+    isStaffPick,
     type LeaderboardType,
     type ScoreEntry,
     type Comment,
@@ -52,12 +56,13 @@
     RiArrowRightSLine,
     RiHeart3Fill,
     RiChat3Line,
-    RiStarFill,
     RiTrophyLine,
     RiShareLine,
     RiEditLine,
+    RiFlagLine,
     RiTimeLine,
   } from "$lib/icons.js";
+  import { tierIcon, tierLabel } from "$lib/chart-tier.js";
   import { session, storedSessionKey } from "$lib/state/session.svelte";
   import { hoverCard } from "$lib/state/author-card.svelte.js";
   import { sonolusOpenUrl, SITE_URL, ogChartUrl } from "$lib/config.js";
@@ -68,6 +73,7 @@
   const chart = $derived(data.chart);
   const songBpm = $derived(parseDescriptionMeta(chart.description).bpm);
   const charterName = $derived(chart.chart_design.replace(/:[a-zA-Z0-9_]+:/g, "").trim());
+  const labels = $derived(chartLabels(chart));
 
   // tint the page with the cover's main colour
   let ambient = $state<Ambient | null>(null);
@@ -84,6 +90,26 @@
   $effect(() => tintPage(ambient));
   const isOwner = $derived(session.isLoggedIn && session.user?.handle === chart.author_handle);
   const isStaff = $derived(session.user?.role === "Admin" || session.user?.role === "Mod");
+
+  // the server renders without a session, so the browser asks whether the viewer owns or collaborates on it
+  let viewerOwns = $state<boolean | null>(null);
+  $effect(() => {
+    const key = session.sessionKey;
+    const me = session.user?.sonolus_id;
+    const id = chart.id;
+    viewerOwns = null;
+    if (!key || !me) return;
+    if (me === chart.author || (data.viewerOwns !== null && data.viewerKey === key)) {
+      viewerOwns = me === chart.author || !!data.viewerOwns;
+      return;
+    }
+    fetchChart(fetch, id, key).then((details) => {
+      if (key !== session.sessionKey || id !== chart.id) return;
+      viewerOwns = !details || details.viewer.is_owner || details.viewer.chart_permissions.length > 0;
+    });
+  });
+  const canReport = $derived(!!session.user && !session.user.banned && viewerOwns === false);
+  let reportOpen = $state(false);
 
   const sonolusLink = $derived(sonolusOpenUrl(`levels/UnCh-${chart.id}`));
   let copied = $state(false);
@@ -165,7 +191,7 @@
     lbLoading = true;
     fetchLeaderboard(fetch, id, type, p - 1, PERPAGE, storedSessionKey()).then((r) => {
       if (mine !== lbToken) return;
-      lb = r;
+      lb = r ?? { data: [], pageCount: 1 };
       lbLoading = false;
     });
   });
@@ -264,11 +290,12 @@
         <div class="w-full min-w-0 flex-1 space-y-2">
           <div class="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
             <LevelBadge level={chart.rating} />
-            {#if chart.staff_pick}
+            {#if isStaffPick(chart)}
+              {@const TierIcon = tierIcon(chart)}
               <span
                 class="inline-flex items-center gap-1 rounded-md border border-amber-400/40 bg-amber-400/15 px-2 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-300"
               >
-                <RiStarFill class="block size-3" /> {t("generic.staffPick")}
+                <TierIcon class="block size-3" /> {tierLabel(chart)}
               </span>
             {/if}
             {#if chart.status !== "PUBLIC"}
@@ -320,6 +347,17 @@
             <RiShareLine class="block size-4" />
             <span>{copied ? t("generic.linkCopied") : t("generic.share")}</span>
           </button>
+          {#if canReport}
+            <button
+              type="button"
+              onclick={() => (reportOpen = true)}
+              aria-label={t("report.action")}
+              class="hover:bg-muted inline-flex h-11 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors"
+            >
+              <RiFlagLine class="block size-4" />
+              <span class="hidden sm:inline">{t("report.action")}</span>
+            </button>
+          {/if}
           {#if isOwner}
             <a
               href={`/dashboard/edit/UnCh-${chart.id}`}
@@ -376,7 +414,7 @@
 
   <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
     {#if chartFileProxyUrl(chart)}
-      <div class="min-w-0">
+      <div class="min-w-0 space-y-6">
         {#key chart.id}
           <ChartPreview
             chartUrl={chartFileProxyUrl(chart)!}
@@ -384,6 +422,7 @@
             bgUrl={backgroundUrl(chart)}
           />
         {/key}
+        <AdSlot />
       </div>
     {/if}
 
@@ -399,11 +438,21 @@
           {:else}
             <p class="text-muted-foreground text-sm">{t("levelDetail.noDescription")}</p>
           {/if}
-          {#if chart.tags.length}
+          {#if labels.length}
             <div class="flex flex-wrap gap-1.5">
-              {#each chart.tags as tag (tag)}
-                <span class="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs">#{tag}</span>
+              {#each labels as label (label.key)}
+                <span class="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs" title={label.title}>{label.text}</span>
               {/each}
+            </div>
+          {/if}
+          {#if chart.custom_tags.length}
+            <div class="space-y-2">
+              <h3 class="text-sm font-semibold tracking-tight">{t("generic.customTags")}</h3>
+              <div class="flex flex-wrap gap-1.5">
+                {#each chart.custom_tags as tag, i (i)}
+                  <span class="text-muted-foreground rounded-md border border-dashed px-2 py-0.5 text-xs">{tag}</span>
+                {/each}
+              </div>
             </div>
           {/if}
         </div>
@@ -544,5 +593,9 @@
   {/await}
 </main>
 </div>
+
+{#if canReport}
+  <ReportDialog bind:open={reportOpen} subject={{ kind: "chart", chartId: chart.id }} />
+{/if}
 
 <SiteFooter />

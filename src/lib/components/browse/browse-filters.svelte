@@ -1,11 +1,14 @@
 <script lang="ts">
   import { t } from "$lib/i18n.svelte.js";
   import Select from "$lib/components/select.svelte";
+  import TagFilter from "$lib/components/tag-filter.svelte";
   import { cn } from "$lib/utils.js";
   import {
     searchTypes,
     browseSortOptions,
     orderOptions,
+    difficultyOptions,
+    ratedOptions,
     type Filters,
   } from "$lib/data/index.js";
   import { RiStarFill, RiEqualizerLine, RiHeart3Fill } from "$lib/icons.js";
@@ -15,6 +18,7 @@
 
   const showSort = $derived(filters.searchType !== "random" && filters.searchType !== "newest");
   const isAdvanced = $derived(filters.searchType === "advanced");
+  const difficulties = $derived(difficultyOptions(t("generic.any")));
 
   const inputClass =
     "bg-card focus-visible:ring-ring/50 h-10 w-full rounded-xl border px-3 text-sm outline-none focus-visible:ring-2";
@@ -51,19 +55,21 @@
         class="sm:w-40"
       />
 
-      <button
-        type="button"
-        onclick={() => (filters.staffPick = !filters.staffPick)}
-        aria-pressed={filters.staffPick}
-        class={cn(
-          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors",
-          filters.staffPick
-            ? "border-amber-400/40 bg-amber-400/15 text-amber-600 dark:text-amber-300"
-            : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/30",
-        )}
-      >
-        <RiStarFill class="size-3" /> {t("generic.staffPicks")}
-      </button>
+      {#if !isAdvanced}
+        <button
+          type="button"
+          onclick={() => (filters.staffPick = !filters.staffPick)}
+          aria-pressed={filters.staffPick}
+          class={cn(
+            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors",
+            filters.staffPick
+              ? "border-amber-400/40 bg-amber-400/15 text-amber-600 dark:text-amber-300"
+              : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/30",
+          )}
+        >
+          <RiStarFill class="size-3" /> {t("generic.staffPicks")}
+        </button>
+      {/if}
     {/if}
 
     {#if session.isLoggedIn && filters.searchType !== "random"}
@@ -85,6 +91,17 @@
 
   {#if isAdvanced}
     <div class="grid gap-2.5 border-t pt-3 sm:grid-cols-2 lg:grid-cols-3">
+      <fieldset class="sm:col-span-2 lg:col-span-3 space-y-1">
+      <legend class="text-muted-foreground text-xs">{t("browse.ratedCharts")}</legend>
+      <div class="flex flex-wrap gap-x-5 gap-y-2 pt-1">
+        {#each ratedOptions as option (option.value)}
+          <label class="flex cursor-pointer items-center gap-2 text-sm">
+            <input type="checkbox" bind:checked={filters.rated[option.value]} class="checkbox checkbox-sm checkbox-primary rounded-[4px]" />
+            {option.label}
+          </label>
+        {/each}
+      </div>
+    </fieldset>
       <label class="space-y-1">
         <span class="text-muted-foreground text-xs">{t("browse.minRating")}</span>
         <input type="number" min="1" max="99" placeholder="e.g. 25" bind:value={filters.minRating} class={inputClass} />
@@ -109,10 +126,13 @@
         <span class="text-muted-foreground text-xs">{t("browse.descriptionIncludes")}</span>
         <input type="text" placeholder={t("browse.descriptionPlaceholder")} bind:value={filters.descriptionIncludes} class={inputClass} />
       </label>
-      <label class="space-y-1 sm:col-span-2 lg:col-span-3">
-        <span class="text-muted-foreground text-xs">{t("generic.tags")}</span>
-        <input type="text" placeholder={t("generic.commaSeparatedTags")} bind:value={filters.tags} class={inputClass} />
-      </label>
+      <div class="space-y-1">
+        <span class="text-muted-foreground block text-xs">{t("generic.difficulty")}</span>
+        <Select bind:value={filters.difficulty} options={difficulties} ariaLabel={t("generic.difficulty")} class="w-full" />
+      </div>
+      <div class="sm:col-span-2 lg:col-span-3">
+        <TagFilter bind:filter={filters.tagFilter} />
+      </div>
     </div>
   {/if}
 </div>

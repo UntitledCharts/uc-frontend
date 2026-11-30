@@ -46,7 +46,7 @@
     if (/Mac|iPhone|iPad|iPod/.test(navigator.userAgent)) pasteKey = "⌘V";
   });
 
-  const url = $derived(candidate && rule.media !== "chart" ? URL.createObjectURL(candidate.file) : null);
+  const url = $derived(candidate && (rule.media === "image" || rule.media === "audio") ? URL.createObjectURL(candidate.file) : null);
   $effect(() => {
     const current = url;
     return () => {
@@ -147,7 +147,7 @@
           <Waveform id={`${uid}-wave`} src={url} height={48} />
         {/if}
         <div class="flex items-center gap-3">
-          {#if rule.media === "chart"}
+          {#if rule.media === "chart" || rule.media === "file"}
             <span class="bg-background grid size-10 shrink-0 place-items-center rounded-lg border">
               <RiFileCodeLine class="text-muted-foreground size-5" />
             </span>

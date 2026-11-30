@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from "$lib/i18n.svelte.js";
   import type { Chart } from "$lib/data/index.js";
-  import { compact, parseDescriptionMeta, coverUrl, previewProxyUrl } from "$lib/data/index.js";
+  import { compact, parseDescriptionMeta, coverUrl, previewProxyUrl, chartLabels, isStaffPick } from "$lib/data/index.js";
   import { hoverCard } from "$lib/state/author-card.svelte.js";
   import CoverArt from "./cover-art.svelte";
   import LevelBadge from "./level-badge.svelte";
@@ -9,13 +9,15 @@
   import FormattedText from "./formatted-text.svelte";
   import { slide } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
-  import { RiHeart3Fill, RiChat3Line, RiStarFill, RiArrowDownSLine } from "$lib/icons.js";
+  import { RiHeart3Fill, RiChat3Line, RiArrowDownSLine } from "$lib/icons.js";
+  import { tierIcon, tierLabel } from "$lib/chart-tier.js";
 
   let { chart }: { chart: Chart } = $props();
 
   const cover = $derived(coverUrl(chart));
   const meta = $derived(parseDescriptionMeta(chart.description));
-  const hasExtra = $derived(chart.tags.length > 0 || !!(meta.bpm || meta.notes || meta.combo));
+  const labels = $derived(chartLabels(chart));
+  const hasExtra = $derived(labels.length > 0 || !!(meta.bpm || meta.notes || meta.combo));
 
   let expanded = $state(false);
 
@@ -49,9 +51,10 @@
             ><FormattedText text={chart.title} /></a
           >
         </h3>
-        {#if chart.staff_pick}
-          <span class="mt-0.5 inline-flex shrink-0 items-center rounded-full bg-amber-400 p-1 text-amber-950" title={t("generic.staff")}>
-            <RiStarFill class="size-2.5" />
+        {#if isStaffPick(chart)}
+          {@const TierIcon = tierIcon(chart)}
+          <span class="mt-0.5 inline-flex shrink-0 items-center rounded-full bg-amber-400 p-1 text-amber-950" title={tierLabel(chart, true)}>
+            <TierIcon class="size-2.5" />
           </span>
         {/if}
       </div>
@@ -65,7 +68,7 @@
         <a
           href={`/users/${chart.author_handle}`}
           {@attach hoverCard(chart.author)}
-          class="text-accent relative z-10 min-w-0 truncate text-xs font-bold hover:underline">{chart.chart_design}</a
+          class="link relative z-10 min-w-0 truncate text-xs font-bold">{chart.chart_design}</a
         >
         <div class="text-muted-foreground flex shrink-0 items-center gap-3 text-xs tabular-nums [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1">
           <span><RiHeart3Fill class="size-3.5 text-rose-400" />{compact(chart.like_count)}</span>
@@ -102,10 +105,10 @@
           </div>
         {/if}
 
-        {#if chart.tags.length}
+        {#if labels.length}
           <div class="flex flex-wrap gap-1.5">
-            {#each chart.tags.slice(0, 5) as tag (tag)}
-              <span class="bg-muted/70 text-muted-foreground rounded-full px-2 py-0.5 text-[10px]">#{tag}</span>
+            {#each labels.slice(0, 5) as label (label.key)}
+              <span class="bg-muted/70 text-muted-foreground rounded-full px-2 py-0.5 text-[10px]" title={label.title}>{label.text}</span>
             {/each}
           </div>
         {/if}

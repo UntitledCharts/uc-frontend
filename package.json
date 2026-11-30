@@ -13,11 +13,6 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
 	},
 	"devDependencies": {
-		"@fontsource-variable/geist": "^5.2.9",
-		"@fontsource-variable/instrument-sans": "^5.2.8",
-		"@fontsource-variable/roboto": "^5.2.10",
-		"@fontsource-variable/unbounded": "^5.3.0",
-		"@fontsource/zen-kaku-gothic-new": "^5.3.1",
 		"@sveltejs/adapter-node": "^5.5.8",
 		"@sveltejs/kit": "^2.57.0",
 		"@sveltejs/vite-plugin-svelte": "^7.0.0",
@@ -34,7 +29,7 @@
 	},
 	"dependencies": {
 		"@tailwindcss/vite": "^4.3.0",
-		"@untitledcharts/sonolus-next-rush-preview": "https://github.com/UntitledCharts/sonolus-next-rush-preview/releases/download/v0.2.3/untitledcharts-sonolus-next-rush-preview-0.2.3.tgz",
+		"@untitledcharts/sonolus-next-rush-preview": "https://github.com/UntitledCharts/sonolus-next-rush-preview/releases/download/v0.3.1/untitledcharts-sonolus-next-rush-preview-0.3.1.tgz",
 		"tailwindcss": "^4.3.0",
 		"wavesurfer.js": "^7.12.8"
 	}
