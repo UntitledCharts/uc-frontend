@@ -2,6 +2,7 @@
   import { t } from "$lib/i18n.svelte.js";
   import Button from "$lib/components/button.svelte";
   import UserProfileNav from "$lib/components/user-profile-nav.svelte";
+  import CriticalNotificationsBanner from "$lib/components/critical-notifications-banner.svelte";
   import { cn } from "$lib/utils.js";
   import { page } from "$app/state";
   import { toggleMode } from "mode-watcher";
@@ -69,4 +70,5 @@
       <UserProfileNav />
     </div>
   </div>
+  <CriticalNotificationsBanner />
 </header>

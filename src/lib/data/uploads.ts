@@ -3,8 +3,20 @@ import { chartFormatLabel, detectChartFormat, type ChartFileInfo } from "./chart
 import { formatTime, grouped } from "./format.js";
 import type { Failure } from "./api.js";
 
-export type FileKind = "jacket" | "background" | "chart" | "audio" | "preview" | "avatar" | "banner";
-export type FileMedia = "image" | "audio" | "chart";
+export type FileKind =
+  | "jacket"
+  | "background"
+  | "chart"
+  | "audio"
+  | "preview"
+  | "avatar"
+  | "banner"
+  | "resourceImage"
+  | "resourceData"
+  | "resourceArchive"
+  | "resourceRom";
+// a plain file is only checked by its first bytes, the API checks the rest
+export type FileMedia = "image" | "audio" | "chart" | "file";
 
 export type FileDetails = { width?: number; height?: number; duration?: number; chart?: ChartFileInfo };
 export type FileCheck = { ok: true; details: FileDetails } | { ok: false; error: string };
@@ -13,6 +25,8 @@ type Magic = (head: Uint8Array) => boolean;
 
 const PNG: Magic = (h) => [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((b, i) => h[i] === b);
 const JPEG: Magic = (h) => h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff;
+const GZIP: Magic = (h) => h[0] === 0x1f && h[1] === 0x8b;
+const ZIP: Magic = (h) => [0x50, 0x4b, 0x03, 0x04].every((b, i) => h[i] === b);
 const WEBP: Magic = (h) =>
   String.fromCharCode(...h.subarray(0, 4)) === "RIFF" && String.fromCharCode(...h.subarray(8, 12)) === "WEBP";
 
@@ -35,6 +49,10 @@ export const FILE_RULES: Record<FileKind, Rule> = {
   preview: { media: "audio", accept: "audio/mpeg,audio/mp3,.mp3", magic: [MP3] },
   avatar: { media: "image", accept: "image/png,image/jpeg,image/webp", magic: [PNG, JPEG, WEBP] },
   banner: { media: "image", accept: "image/png,image/jpeg,image/webp", magic: [PNG, JPEG, WEBP] },
+  resourceImage: { media: "image", accept: "image/png", magic: [PNG] },
+  resourceData: { media: "file", magic: [GZIP] },
+  resourceArchive: { media: "file", accept: ".zip,application/zip", magic: [ZIP] },
+  resourceRom: { media: "file" },
 };
 
 export const formatsLabel = (kind: FileKind) => t(`files.formats.${kind}`);
@@ -108,6 +126,7 @@ async function inspect(kind: FileKind, file: File, limit: number, minSeconds: nu
       return { ok: false, error: t("files.audioTooShort", [file.name, formatTime(duration), minSeconds]) };
     return { ok: true, details: { duration } };
   }
+  if (rule.media === "file") return { ok: true, details: {} };
   const chart = await detectChartFormat(file);
   if (!chart || chart.format === "foreign_level_data") return wrongType;
   return { ok: true, details: { chart } };
@@ -138,7 +157,7 @@ const FIELD_KINDS: Record<string, FileKind> = {
   preview_file: "preview",
   background_image: "background",
 };
-const FILE_LABELS: Record<FileKind, string> = {
+const FILE_LABELS: Partial<Record<FileKind, string>> = {
   chart: "generic.chartFile",
   jacket: "generic.jacket",
   audio: "generic.musicFile",
@@ -152,7 +171,8 @@ export function formFailure(res: Failure, options: { kind?: FileKind } = {}): st
   const params = res.params ?? {};
   const field = typeof params.field === "string" ? params.field : "";
   const kind = FIELD_KINDS[field] ?? options.kind;
-  const label = kind ? t(FILE_LABELS[kind]) : "";
+  const labelKey = kind && FILE_LABELS[kind];
+  const label = labelKey ? t(labelKey) : "";
   const number = (value: unknown) => (typeof value === "number" ? value : Number(value));
   switch (res.code) {
     case "error.chart.too_short":

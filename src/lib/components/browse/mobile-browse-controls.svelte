@@ -3,7 +3,7 @@
   import Select from "$lib/components/select.svelte";
   import TagFilter from "$lib/components/tag-filter.svelte";
   import { cn } from "$lib/utils.js";
-  import { searchTypes, browseSortOptions, orderOptions, activeFilterCount, difficultyOptions, type Filters } from "$lib/data/index.js";
+  import { searchTypes, browseSortOptions, orderOptions, activeFilterCount, difficultyOptions, ratedOptions, type Filters } from "$lib/data/index.js";
   import { RiSearchLine, RiCloseLine, RiEqualizerLine, RiStarFill, RiArrowDownSLine, RiHeart3Fill } from "$lib/icons.js";
   import { session } from "$lib/state/session.svelte";
 
@@ -19,7 +19,7 @@
 
   const showSort = $derived(filters.searchType !== "random" && filters.searchType !== "newest");
   const isAdvanced = $derived(filters.searchType === "advanced");
-  // staff picks has its own chip, so only count the advanced fields here
+  // the staff picks chip counts apart, and advanced search leaves it out
   const advancedCount = $derived(activeFilterCount(filters) - (filters.staffPick ? 1 : 0));
   const difficulties = $derived(difficultyOptions(t("generic.any")));
 
@@ -69,20 +69,22 @@
 
   <div class="flex flex-wrap items-center gap-2">
     {#if filters.searchType !== "random"}
-      <button
-        type="button"
-        onclick={() => (filters.staffPick = !filters.staffPick)}
-        aria-pressed={filters.staffPick}
-        class={cn(
-          chip,
-          filters.staffPick
-            ? "border-amber-400/40 bg-amber-400/15 text-amber-600 dark:text-amber-300"
-            : "border-border text-muted-foreground",
-        )}
-      >
-        <RiStarFill class="size-3.5" />
-        {t("generic.staffPicks")}
-      </button>
+      {#if !isAdvanced}
+        <button
+          type="button"
+          onclick={() => (filters.staffPick = !filters.staffPick)}
+          aria-pressed={filters.staffPick}
+          class={cn(
+            chip,
+            filters.staffPick
+              ? "border-amber-400/40 bg-amber-400/15 text-amber-600 dark:text-amber-300"
+              : "border-border text-muted-foreground",
+          )}
+        >
+          <RiStarFill class="size-3.5" />
+          {t("generic.staffPicks")}
+        </button>
+      {/if}
       {#if session.isLoggedIn}
         <button
           type="button"
@@ -118,6 +120,17 @@
 
 {#if isAdvanced && moreOpen}
   <div class="bg-card grid grid-cols-2 gap-2.5 rounded-2xl border p-3">
+    <fieldset class="col-span-2 space-y-1">
+    <legend class="text-muted-foreground text-xs">{t("browse.ratedCharts")}</legend>
+    <div class="flex flex-wrap gap-x-5 gap-y-2 pt-1">
+      {#each ratedOptions as option (option.value)}
+        <label class="flex cursor-pointer items-center gap-2 text-sm">
+          <input type="checkbox" bind:checked={filters.rated[option.value]} class="checkbox checkbox-sm checkbox-primary rounded-[4px]" />
+          {option.label}
+        </label>
+      {/each}
+    </div>
+  </fieldset>
     <label class="space-y-1">
       <span class="text-muted-foreground text-xs">{t("browse.minRating")}</span>
       <input type="number" inputmode="numeric" min="1" max="99" placeholder="25" bind:value={filters.minRating} class={inputClass} />

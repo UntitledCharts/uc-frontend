@@ -1,0 +1,93 @@
+<script lang="ts">
+  import { t } from "$lib/i18n.svelte.js";
+  import Seo from "$lib/components/seo.svelte";
+  import StaffSection from "$lib/components/staff-section.svelte";
+  import StaffTabs from "$lib/components/staff-tabs.svelte";
+  import { page } from "$app/state";
+  import { replaceState } from "$app/navigation";
+  import { session } from "$lib/state/session.svelte";
+  import {
+    fetchOfficialResources,
+    fullDate,
+    relativeTime,
+    RESOURCE_KIND_LABELS,
+    RESOURCE_KINDS,
+    type Resource,
+    type ResourceKind,
+  } from "$lib/data/index.js";
+  import { RiArrowRightSLine, RiImageLine, RiStackLine } from "$lib/icons.js";
+
+  // the engines, sound effects, skins and particles Sonolus uses by default, needs resources.official
+  const canView = $derived(session.can("resources.official"));
+  const isKind = (value: string | null): value is ResourceKind => (RESOURCE_KINDS as readonly (string | null)[]).includes(value);
+
+  const requested = page.url.searchParams.get("tab");
+  const startTab: ResourceKind = isKind(requested) ? requested : RESOURCE_KINDS[0];
+  let tab = $state<ResourceKind>(startTab);
+  const tabList = $derived(RESOURCE_KINDS.map((kind) => ({ value: kind, label: t(RESOURCE_KIND_LABELS[kind]) })));
+  let tabFor = startTab;
+  $effect.pre(() => {
+    if (tab === tabFor) return;
+    tabFor = tab;
+    replaceState(tab === RESOURCE_KINDS[0] ? page.url.pathname : `${page.url.pathname}?tab=${tab}`, page.state);
+  });
+
+  let resources = $state<Resource[]>([]);
+  let loading = $state(true);
+  let failed = $state(false);
+  const shown = $derived(resources.filter((resource) => resource.kind === tab));
+
+  async function load() {
+    loading = true;
+    failed = false;
+    const list = await fetchOfficialResources(fetch);
+    loading = false;
+    if (list) resources = list;
+    else failed = true;
+  }
+  $effect(() => {
+    if (canView) load();
+  });
+</script>
+
+<Seo title={t("staff.officialResources")} metaTitle="Official Resources" />
+
+{#if canView}
+  <StaffSection
+    title={t("staff.officialResources")}
+    icon={RiStackLine}
+    hint={t("staff.officialResourcesHint")}
+    list={{ loading, failed, empty: !shown.length, emptyText: t("staff.officialResourcesEmpty"), retry: load }}
+  >
+    {#snippet tabs()}
+      <StaffTabs bind:value={tab} tabs={tabList} label={t("staff.officialResources")} />
+    {/snippet}
+    <ul class="grid gap-2.5 md:grid-cols-2">
+      {#each shown as resource (resource.name)}
+        <li>
+          <a
+            href={`/staff/resources/${resource.kind}/${encodeURIComponent(resource.name)}`}
+            class="bg-card hover:border-foreground/30 group flex items-center gap-3 rounded-2xl border p-2 pr-3 transition-colors sm:pr-4"
+          >
+            {#if resource.thumbnail}
+              <img src={resource.thumbnail} alt="" loading="lazy" class="bg-muted size-14 shrink-0 rounded-xl object-cover" />
+            {:else}
+              <div class="bg-muted text-muted-foreground grid size-14 shrink-0 place-items-center rounded-xl">
+                <RiImageLine class="size-5" />
+              </div>
+            {/if}
+            <div class="min-w-0 flex-1 space-y-0.5">
+              <p class="truncate text-[15px] font-bold group-hover:underline">{resource.title}</p>
+              {#if resource.subtitle}<p class="text-muted-foreground truncate text-xs">{resource.subtitle}</p>{/if}
+              <p class="text-muted-foreground truncate text-xs">
+                <span class="text-accent font-bold">{resource.author}</span> · <span class="font-mono">{resource.name}</span>
+              </p>
+            </div>
+            <span class="text-muted-foreground shrink-0 text-xs" title={fullDate(resource.updated_at)}>{relativeTime(resource.updated_at)}</span>
+            <RiArrowRightSLine class="text-muted-foreground size-4 shrink-0" />
+          </a>
+        </li>
+      {/each}
+    </ul>
+  </StaffSection>
+{/if}

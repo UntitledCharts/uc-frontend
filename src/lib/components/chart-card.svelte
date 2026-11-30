@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { t } from "$lib/i18n.svelte.js";
   import type { Chart } from "$lib/data/index.js";
   import { compact, relativeTime, coverUrl, previewProxyUrl, chartDate, fullDate, isStaffPick } from "$lib/data/index.js";
   import { hoverCard } from "$lib/state/author-card.svelte.js";
@@ -7,7 +6,8 @@
   import LevelBadge from "./level-badge.svelte";
   import Waveform from "./waveform.svelte";
   import FormattedText from "./formatted-text.svelte";
-  import { RiHeart3Fill, RiChat3Line, RiStarFill, RiTimeLine } from "$lib/icons.js";
+  import { RiHeart3Fill, RiChat3Line, RiTimeLine } from "$lib/icons.js";
+  import { tierIcon, tierLabel } from "$lib/chart-tier.js";
 
   let { chart }: { chart: Chart } = $props();
 
@@ -46,13 +46,14 @@
   </div>
 
   {#if isStaffPick(chart)}
+    {@const TierIcon = tierIcon(chart)}
     <span
-      title={t("generic.staff")}
+      title={tierLabel(chart, true)}
       class="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold text-amber-950"
     >
-      <RiStarFill class="size-2.5" />
+      <TierIcon class="size-2.5" />
       <!-- on narrow cards (two per row on phones) the label would run into the level badge -->
-      <span class="hidden @[13rem]:inline">{t("generic.staff")}</span>
+      <span class="hidden @[13rem]:inline">{tierLabel(chart, true)}</span>
     </span>
   {/if}
 
@@ -66,7 +67,7 @@
     <a
       href={`/users/${chart.author_handle}`}
       {@attach hoverCard(chart.author)}
-      class="text-accent relative z-10 mt-0.5 self-start truncate text-xs font-bold hover:underline"
+      class="link relative z-10 mt-0.5 self-start truncate text-xs font-bold"
       >{chart.chart_design}</a
     >
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "$lib/i18n.svelte.js";
   import { RiCloseLine } from "$lib/icons.js";
+  import CharCount from "./char-count.svelte";
 
   // custom tags as chips, comma, enter or blur adds one and backspace on an empty field removes the last
   let {
@@ -116,7 +117,11 @@
       class="h-7 min-w-24 flex-1 bg-transparent px-1 text-sm outline-none"
     />
   </div>
-  {#if full}
-    <p class="text-xs text-rose-600 dark:text-rose-400">{t("upload.tooManyTags", [max])}</p>
+  <!-- the length counts per tag, so it only shows for the one being typed -->
+  {#if full || draft}
+    <div class="flex items-baseline gap-2">
+      {#if full}<p class="text-xs text-rose-600 dark:text-rose-400">{t("upload.tooManyTags", [max])}</p>{/if}
+      {#if draft}<CharCount value={draft} max={maxLength} class="ml-auto" />{/if}
+    </div>
   {/if}
 </div>

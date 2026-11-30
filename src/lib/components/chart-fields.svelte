@@ -6,6 +6,7 @@
   import CustomTagsInput from "./custom-tags-input.svelte";
   import { difficultyOptions, type ChartFieldValues } from "$lib/data/index.js";
   import type { Limits } from "$lib/data/limits.js";
+  import CharCount from "./char-count.svelte";
 
   // the chart details fields the upload, edit and staff forms share
   let {
@@ -34,15 +35,15 @@
 
 <div class="clear-both grid gap-4 sm:grid-cols-2">
   <label class="space-y-1.5">
-    <span class="text-sm font-medium">{t("generic.title")}</span>
+    <span class="flex items-baseline justify-between gap-2"><span class="text-sm font-medium">{t("generic.title")}</span><CharCount value={values.title} max={limits.text.title} /></span>
     <input type="text" bind:value={values.title} required maxlength={limits.text.title} class={inputClass} placeholder={hint("upload.titlePlaceholder")} />
   </label>
   <label class="space-y-1.5">
-    <span class="text-sm font-medium">{t("generic.artists")}</span>
+    <span class="flex items-baseline justify-between gap-2"><span class="text-sm font-medium">{t("generic.artists")}</span><CharCount value={values.artists} max={limits.text.artists} /></span>
     <input type="text" bind:value={values.artists} required maxlength={limits.text.artists} class={inputClass} placeholder={hint("upload.artistsPlaceholder")} />
   </label>
   <label class="space-y-1.5">
-    <span class="text-sm font-medium">{t("generic.charter")}</span>
+    <span class="flex items-baseline justify-between gap-2"><span class="text-sm font-medium">{t("generic.charter")}</span><CharCount value={values.author} max={limits.text.author} /></span>
     <input type="text" bind:value={values.author} required maxlength={limits.text.author} class={inputClass} placeholder={hint("upload.charterPlaceholder")} />
   </label>
   <label class="space-y-1.5">
@@ -81,10 +82,13 @@
     />
   </div>
   <div class="space-y-1.5 sm:col-span-2">
-    <span class="text-sm font-medium"
-      >{t("generic.description")}{#if !descriptionRequired}
-        <span class="text-muted-foreground font-normal">{t("generic.optional")}</span>{/if}</span
-    >
+    <span class="flex items-baseline justify-between gap-2">
+      <span class="text-sm font-medium"
+        >{t("generic.description")}{#if !descriptionRequired}
+          <span class="text-muted-foreground font-normal">{t("generic.optional")}</span>{/if}</span
+      >
+      <CharCount value={values.description} max={limits.text.description} />
+    </span>
     <EmojiTextarea
       bind:value={values.description}
       maxlength={limits.text.description}

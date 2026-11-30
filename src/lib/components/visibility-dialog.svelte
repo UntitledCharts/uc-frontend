@@ -12,6 +12,7 @@
   import { DEFAULT_LIMITS } from "$lib/data/limits.js";
   import { formFailure } from "$lib/data/uploads.js";
   import { cn } from "$lib/utils.js";
+  import CharCount from "./char-count.svelte";
 
   // visibility, schedule and notice save together, apart from the chart's details and files
   type Status = Chart["status"];
@@ -151,7 +152,10 @@
     {#if canForce}
       <!-- public charts can't carry a notice, so the field locks while public is picked -->
       <label class={cn("block space-y-1.5", !canNotice && "opacity-60")}>
-        <span class="text-sm font-medium">{t("visibility.notice")} <span class="text-muted-foreground font-normal">{t("generic.optional")}</span></span>
+        <span class="flex items-baseline justify-between gap-2">
+          <span class="text-sm font-medium">{t("visibility.notice")} <span class="text-muted-foreground font-normal">{t("generic.optional")}</span></span>
+          <CharCount value={notice} max={DEFAULT_LIMITS.text.notice} />
+        </span>
         <textarea
           bind:value={notice}
           rows={4}

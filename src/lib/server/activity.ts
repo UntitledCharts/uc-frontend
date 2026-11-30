@@ -2,6 +2,7 @@ import {
   fetchChart,
   fetchAccountById,
   fetchAccountByHandle,
+  isSpotlight,
   isStaffPick,
   type Account,
 } from "$lib/data/index.js";
@@ -116,7 +117,7 @@ export async function buildStatus(fetchFn: Fetch, ref: StatusRef, origin: string
     if (!chart) return null;
     const author: Account | null = await fetchAccountById(fetchFn, chart.author).catch(() => null);
     const page = `${origin}/levels/UnCh-${chart.id}`;
-    const meta = isStaffPick(chart) ? "⭐ Staff Pick" : "";
+    const meta = isSpotlight(chart) ? "🏅 Spotlight" : isStaffPick(chart) ? "⭐ Staff Pick" : "";
     const description = plain(chart.description);
     const content = [
       `<b>${escapeHtml(plain(chart.title))}</b>`,

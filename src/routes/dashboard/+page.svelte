@@ -22,7 +22,7 @@
     fieldsToApiParams,
     activeFilterCount,
     emptyTagFilter,
-    STAFF_PICK_TIER,
+    STAFF_PICK_TIERS,
     type Chart,
     type ChartFilterFields,
     type ChartParams,
@@ -121,7 +121,7 @@
       page: dashPage - 1,
       ...fieldsToApiParams(fields),
     };
-    if (fields.staffPick) params.chart_tier = STAFF_PICK_TIER;
+    if (fields.staffPick) params.chart_tiers = STAFF_PICK_TIERS;
     if (q) params.meta_includes = q;
     if (!loggedIn || !key) {
       myCharts = [];

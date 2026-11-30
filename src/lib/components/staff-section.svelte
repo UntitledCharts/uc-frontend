@@ -4,13 +4,14 @@
   import Button from "./button.svelte";
   import { cn } from "$lib/utils.js";
 
-  // a staff page card, list sections get their loading, failed and empty states here
+  // a staff page card, list sections get their loading, failed and empty states here, tabs stay above them
   let {
     title,
     icon: Icon,
     hint,
     list,
     actions,
+    tabs,
     children,
     class: className,
   }: {
@@ -19,6 +20,7 @@
     hint?: string;
     list?: { loading: boolean; failed: boolean; empty: boolean; emptyText: string; retry: () => void };
     actions?: Snippet;
+    tabs?: Snippet;
     children: Snippet;
     class?: string;
   } = $props();
@@ -35,6 +37,7 @@
     </div>
     {@render actions?.()}
   </div>
+  {@render tabs?.()}
   {#if list?.loading}
     <div class="space-y-1.5">
       {#each Array(3) as _, i (i)}

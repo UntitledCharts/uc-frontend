@@ -30,7 +30,7 @@
       {#if href}
         <a
           {href}
-          class="text-muted-foreground hover:text-foreground group inline-flex items-center gap-1 text-sm transition-colors"
+          class="link group inline-flex items-center gap-1 text-sm"
         >
           {hrefLabel}
           <RiArrowRightLine

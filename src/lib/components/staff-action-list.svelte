@@ -81,14 +81,14 @@
       <li class="bg-muted/40 space-y-1.5 rounded-xl px-3 py-2.5 text-xs">
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
           {#if entry.actor}
-            <a href={staffUserPath(entry.actor.id)} class="font-semibold hover:underline">{entry.actor.username}</a>
+            <a href={staffUserPath(entry.actor.id)} class="link font-semibold">{entry.actor.username}</a>
           {:else}
             <span class="font-semibold">{entry.via_admin_key ? t("staff.adminKey") : t("generic.deletedAccount")}</span>
           {/if}
           <span class="bg-primary/10 text-primary rounded-full px-2 py-0.5 text-[11px] font-semibold">{actionLabel(entry.action)}</span>
           <span class="text-muted-foreground">{targetLabel(entry.target_type)}</span>
           {#if href}
-            <a {href} class="text-primary min-w-0 truncate font-mono hover:underline">{entry.target_id}</a>
+            <a {href} class="link min-w-0 truncate font-mono">{entry.target_id}</a>
           {:else}
             <span class="min-w-0 truncate font-mono">{entry.target_id}</span>
           {/if}

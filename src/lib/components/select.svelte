@@ -1,5 +1,6 @@
 <script lang="ts" generics="T extends string">
   import { cn } from "$lib/utils.js";
+  import { anchorTo, dismissible, holdScroll, portal, type Anchor } from "$lib/portal.js";
   import { RiArrowDownSLine, RiCheckLine } from "$lib/icons.js";
 
   type Option = { value: T; label: string };
@@ -23,6 +24,9 @@
 
   let open = $state(false);
   let root = $state<HTMLDetailsElement>();
+  let summary = $state<HTMLElement>();
+  let list = $state<HTMLUListElement>();
+  let pos = $state<Anchor>({ top: 0, left: 0, width: 0, up: false });
 
   const selectedLabel = $derived(options.find((o) => o.value === value)?.label ?? "");
 
@@ -31,25 +35,20 @@
     open = false;
   }
 
+  // the list floats on the page so a card with hidden overflow can't cut it off
+  $effect.pre(() => {
+    if (open && summary) pos = anchorTo(summary, 160, 256);
+  });
+
   $effect(() => {
     if (!open) return;
-    function onPointerDown(e: PointerEvent) {
-      if (root && !root.contains(e.target as Node)) open = false;
-    }
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") open = false;
-    }
-    document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("keydown", onKeyDown);
-    };
+    return dismissible(() => [root, list], () => (open = false));
   });
 </script>
 
 <details bind:this={root} bind:open class={cn("dropdown", className)}>
   <summary
+    bind:this={summary}
     aria-label={ariaLabel}
     class={cn(
       "bg-card focus-visible:ring-ring/50 flex w-full cursor-pointer list-none items-center justify-between gap-1 rounded-xl border outline-none select-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden",
@@ -68,27 +67,37 @@
     />
   </summary>
 
-  <ul
-    role="listbox"
-    class="bg-popover/80 dropdown-content menu ring-foreground/10 z-50 mt-1 max-h-64 w-full min-w-40 flex-nowrap overflow-y-auto rounded-lg p-1 shadow-md ring-1 backdrop-blur-2xl backdrop-saturate-150"
-  >
-    {#each options as o (o.value)}
-      {@const active = o.value === value}
-      <li>
-        <button
-          type="button"
-          role="option"
-          aria-selected={active}
-          onclick={() => choose(o.value)}
-          class={cn(
-            "justify-between gap-2",
-            active && "bg-accent text-accent-foreground font-medium",
-          )}
-        >
-          {o.label}
-          {#if active}<RiCheckLine class="size-4 shrink-0" />{/if}
-        </button>
-      </li>
-    {/each}
-  </ul>
+  {#if open}
+    <ul
+      bind:this={list}
+      use:portal
+      use:holdScroll
+      role="listbox"
+      aria-label={ariaLabel}
+      class={cn(
+        "bg-popover/80 menu ring-foreground/10 fixed z-[80] max-h-64 flex-nowrap overflow-y-auto rounded-lg p-1 shadow-md ring-1 backdrop-blur-2xl backdrop-saturate-150",
+        pos.up && "-translate-y-full",
+      )}
+      style={`top:${pos.top}px;left:${pos.left}px;width:${pos.width}px`}
+    >
+      {#each options as o (o.value)}
+        {@const active = o.value === value}
+        <li>
+          <button
+            type="button"
+            role="option"
+            aria-selected={active}
+            onclick={() => choose(o.value)}
+            class={cn(
+              "justify-between gap-2",
+              active && "bg-accent text-accent-foreground font-medium",
+            )}
+          >
+            {o.label}
+            {#if active}<RiCheckLine class="size-4 shrink-0" />{/if}
+          </button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
 </details>

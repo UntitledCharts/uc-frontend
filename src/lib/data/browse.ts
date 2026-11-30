@@ -1,5 +1,5 @@
 import { t } from "$lib/i18n.svelte.js";
-import { SORT_OPTIONS, STAFF_PICK_TIER, type Difficulty, type SortBy } from "./types.js";
+import { SORT_OPTIONS, SPOTLIGHT_TIER, STAFF_PICK_TIER, STAFF_PICK_TIERS, type Difficulty, type SortBy } from "./types.js";
 import type { ChartParams } from "./api.js";
 import { isDifficulty } from "./tags.js";
 import { emptyTagFilter, tagFilterFromParam, tagFilterToParam, tagQuery, type TagFilter } from "./tag-filter.js";
@@ -31,6 +31,37 @@ export const orderOptions: { value: "asc" | "desc"; label: string }[] = [
   { value: "asc", get label() { return t("search.ascending"); } },
 ];
 
+const RATED_NAMES = ["unrated", "staff_pick", "spotlight"] as const;
+export type RatedName = (typeof RATED_NAMES)[number];
+// which staff tiers advanced search shows, every one by default
+export type RatedFilter = Record<RatedName, boolean>;
+const RATED_TIER: Record<RatedName, number> = { unrated: 0, staff_pick: STAFF_PICK_TIER, spotlight: SPOTLIGHT_TIER };
+
+export const ratedOptions: { value: RatedName; label: string }[] = [
+  { value: "unrated", get label() { return t("browse.unrated"); } },
+  { value: "staff_pick", get label() { return t("generic.staffPick"); } },
+  { value: "spotlight", get label() { return t("generic.spotlight"); } },
+];
+
+const allRated = (rated: RatedFilter): boolean => RATED_NAMES.every((name) => rated[name]);
+
+// "" when every tier shows, "none" when none does
+export function ratedToParam(rated: RatedFilter): string {
+  if (allRated(rated)) return "";
+  return RATED_NAMES.filter((name) => rated[name]).join(",") || "none";
+}
+
+function ratedFromParam(value: string | null): RatedFilter {
+  const names = value === null ? RATED_NAMES : value.split(",");
+  return { unrated: names.includes("unrated"), staff_pick: names.includes("staff_pick"), spotlight: names.includes("spotlight") };
+}
+
+// the chart_tiers filter, undefined when every tier shows
+function ratedTiers(rated: RatedFilter): string | undefined {
+  if (allRated(rated)) return undefined;
+  return RATED_NAMES.filter((name) => rated[name]).map((name) => RATED_TIER[name]).join(",");
+}
+
 // the chart fields that both browse and the dashboard filter on
 export type ChartFilterFields = {
   staffPick: boolean;
@@ -49,6 +80,8 @@ export type ChartFilterFields = {
 
 export type Filters = ChartFilterFields & {
   searchType: SearchType;
+  // advanced search only, the staff picks chip covers the other search types
+  rated: RatedFilter;
   likedByMe: boolean;
   keywords: string;
   authorHandle: string;
@@ -58,6 +91,7 @@ export type Filters = ChartFilterFields & {
 export const defaultFilters = (): Filters => ({
   searchType: "newest",
   staffPick: false,
+  rated: ratedFromParam(null),
   likedByMe: false,
   sortBy: "published_at",
   sortOrder: "desc",
@@ -96,7 +130,10 @@ export function fieldsToApiParams(f: ChartFilterFields): ChartParams {
 export function filtersToApiParams(f: Filters): ChartParams {
   const params: ChartParams = {};
 
-  if (f.staffPick) params.chart_tier = STAFF_PICK_TIER;
+  if (f.searchType === "advanced") {
+    const tiers = ratedTiers(f.rated);
+    if (tiers !== undefined) params.chart_tiers = tiers;
+  } else if (f.staffPick) params.chart_tiers = STAFF_PICK_TIERS;
   if (f.likedByMe) params.liked_by = true;
   if (f.authorHandle.trim()) params.owner_handle = f.authorHandle.trim();
 
@@ -153,6 +190,9 @@ export function filtersFromQuery(p: URLSearchParams): Filters {
     // an explicit sort means it's kept; "newest" always sorts by when charts went public
     f.searchType = f.sortBy === "published_at" && f.sortOrder === "desc" ? "newest" : "quick";
   }
+  f.rated = ratedFromParam(p.get("rated"));
+  // links from before Rated Charts filtered advanced search with the staff picks chip
+  if (f.searchType === "advanced" && f.staffPick && !p.has("rated")) f.rated = ratedFromParam("staff_pick,spotlight");
   f.keywords = p.get("q") ?? "";
   const handle = p.get("sonolus_handle_is");
   if (handle) {
@@ -168,8 +208,11 @@ export function filtersToQuery(f: Filters): URLSearchParams {
   if (f.keywords.trim()) q.set("q", f.keywords.trim());
   if (f.likedByMe) q.set("liked", "1");
   if (f.authorHandle.trim()) q.set("sonolus_handle_is", f.authorHandle.trim());
-  if (f.searchType === "advanced") fieldsToQuery(f, q, true);
-  else {
+  if (f.searchType === "advanced") {
+    fieldsToQuery({ ...f, staffPick: false }, q, true);
+    const rated = ratedToParam(f.rated);
+    if (rated) q.set("rated", rated);
+  } else {
     if (f.staffPick) q.set("staff", "1");
     if (f.searchType === "quick") q.set("sort", `${f.sortBy}:${f.sortOrder}`);
   }
@@ -180,6 +223,7 @@ export function isDefault(f: Filters): boolean {
   return (
     f.searchType === DEFAULT.searchType &&
     !f.staffPick &&
+    allRated(f.rated) &&
     !f.likedByMe &&
     f.sortBy === DEFAULT.sortBy &&
     f.sortOrder === "desc" &&
@@ -195,9 +239,10 @@ export function isDefault(f: Filters): boolean {
   );
 }
 
-export function activeFilterCount(f: ChartFilterFields & { authorHandle?: string }): number {
+export function activeFilterCount(f: ChartFilterFields & { authorHandle?: string; rated?: RatedFilter }): number {
   let n = 0;
   if (f.staffPick) n++;
+  if (f.rated && !allRated(f.rated)) n++;
   if (f.minRating !== null || f.maxRating !== null) n++;
   if (f.difficulty) n++;
   if (tagQuery(f.tagFilter)) n++;

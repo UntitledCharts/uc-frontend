@@ -1,5 +1,6 @@
 import type {
   Account,
+  AccountSettings,
   AccountBadge,
   AccountComment,
   AccountRecord,
@@ -11,6 +12,14 @@ import type {
   Chart,
   ChartDetails,
   ChartFiles,
+  ChartSpotlight,
+  ConnectionInfo,
+  NominatedChart,
+  Provider,
+  Report,
+  ReportReasons,
+  ReportStatus,
+  ReportTarget,
   AccountSummary,
   ChartRevision,
   ChartViewer,
@@ -24,7 +33,19 @@ import type {
   LeaderboardType,
 } from "./types.js";
 
-import { ADMIN_BADGE_PERMISSIONS, DIFFICULTIES, STAFF_PERMISSIONS, REVISION_CHANGES, type RevisionChange } from "./types.js";
+import {
+  ADMIN_BADGE_PERMISSIONS,
+  DIFFICULTIES,
+  PROVIDERS,
+  REPORT_STATUSES,
+  REPORT_TARGETS,
+  RESOURCE_KINDS,
+  STAFF_PERMISSIONS,
+  REVISION_CHANGES,
+  type Resource,
+  type ResourceKind,
+  type RevisionChange,
+} from "./types.js";
 import { API_URL } from "$lib/config.js";
 import { statusMessage } from "$lib/errors.js";
 
@@ -678,7 +699,12 @@ export async function fetchPermissionGrants(fetchFn: Fetch, accountId: string, s
 
 export async function fetchPermissionCatalog(fetchFn: Fetch): Promise<PermissionInfo[]> {
   const list = (await getList(fetchFn, `${API_URL}/v1/permissions`)) ?? [];
-  return list.map((p) => ({ permission: str(p.permission), description_key: str(p.description_key), includes: strings(p.includes) }));
+  return list.map((p) => ({
+    permission: str(p.permission),
+    description_key: str(p.description_key),
+    role: p.role === true,
+    includes: strings(p.includes),
+  }));
 }
 
 // every account holding a staff permission or role, by username, needs staff.manage
@@ -730,6 +756,150 @@ export async function fetchStaffActions(
     new_value: typeof a.new_value === "string" ? a.new_value : null,
     created_at: str(a.created_at),
   }));
+}
+
+export async function fetchReportReasons(fetchFn: Fetch): Promise<ReportReasons | null> {
+  const json = await getJson(fetchFn, `${API_URL}/v1/reports/reasons`);
+  return json ? { chart: strings(json.chart), comment: strings(json.comment) } : null;
+}
+
+function mapReport(r: Raw): Report {
+  const target = REPORT_TARGETS.find((type) => type === r.target_type) ?? "chart";
+  return {
+    id: num(r.id),
+    target_type: target,
+    chart: r.chart ? mapChart(r.chart as Raw) : null,
+    comment: r.comment ? mapComment(r.comment as Raw) : null,
+    record: r.record ? mapScore(r.record as Raw) : null,
+    reporter: r.reporter ? mapSummary(r.reporter as Raw) : null,
+    reason: str(r.reason) || null,
+    explanation: str(r.explanation) || null,
+    status: REPORT_STATUSES.find((status) => status === r.status) ?? "open",
+    resolver: r.resolver ? mapSummary(r.resolver as Raw) : null,
+    note: str(r.note) || null,
+    resolved_at: str(r.resolved_at) || null,
+    created_at: str(r.created_at),
+  };
+}
+
+// open ones oldest first, closed ones newest first, 20 a page, needs report.manage
+export async function fetchReports(
+  fetchFn: Fetch,
+  sessionKey: string,
+  status: ReportStatus,
+  target: ReportTarget | null,
+  page: number,
+): Promise<Paged<Report> | null> {
+  const json = await getJson(
+    fetchFn,
+    `${API_URL}/v1/reports?${query({ status, target_type: target ?? undefined, page })}`,
+    auth(sessionKey),
+  );
+  return paged(json, mapReport);
+}
+
+// reports about the chart itself, newest first, needs report.manage
+export async function fetchChartReports(fetchFn: Fetch, id: string, sessionKey: string): Promise<Report[] | null> {
+  const list = await getList(fetchFn, `${API_URL}/v1/charts/${id}/reports`, auth(sessionKey));
+  return list ? list.map(mapReport) : null;
+}
+
+// needs chart.tier
+export async function fetchChartSpotlight(fetchFn: Fetch, id: string, sessionKey: string): Promise<ChartSpotlight | null> {
+  const json = await getJson(fetchFn, `${API_URL}/v1/charts/${id}/spotlight`, auth(sessionKey));
+  if (!json) return null;
+  const nominations = (value: unknown) =>
+    rawList(value).map((n) => ({ nominator: mapSummary((n.nominator ?? {}) as Raw), created_at: str(n.created_at) }));
+  return {
+    needed: num(json.needed, 1),
+    own: !!json.own,
+    nominations: nominations(json.nominations),
+    removal_nominations: nominations(json.removal_nominations),
+  };
+}
+
+// public charts with a nomination that aren't spotlight yet, or spotlight charts nominated for removal,
+// most nominated first, 10 a page, needs chart.tier
+const isResourceKind = (value: unknown): value is ResourceKind => (RESOURCE_KINDS as readonly unknown[]).includes(value);
+
+function mapResource(r: Raw): Resource | null {
+  if (!isResourceKind(r.kind)) return null;
+  const thumbnail = r.thumbnail as Raw | null | undefined;
+  const files: Record<string, string> = {};
+  for (const [field, file] of Object.entries((r.files as Raw | null | undefined) ?? {})) {
+    const url = (file as Raw | null)?.url;
+    if (typeof url === "string") files[field] = url;
+  }
+  return {
+    kind: r.kind,
+    name: str(r.name),
+    official: !!r.official,
+    outdated: !!r.outdated,
+    title: str(r.title),
+    subtitle: str(r.subtitle),
+    description: str(r.description),
+    author: str(r.author),
+    thumbnail: thumbnail && typeof thumbnail.url === "string" ? thumbnail.url : null,
+    files,
+    settings: r.settings && typeof r.settings === "object" && !Array.isArray(r.settings) ? (r.settings as Raw) : {},
+    updated_at: str(r.updated_at),
+  };
+}
+
+// the official resources Sonolus uses by default, all current ones at once
+export async function fetchOfficialResources(fetchFn: Fetch): Promise<Resource[] | null> {
+  const list = await getList(fetchFn, `${API_URL}/v1/resources/official`);
+  return list && list.map(mapResource).filter((resource): resource is Resource => resource !== null);
+}
+
+export async function fetchResource(fetchFn: Fetch, kind: ResourceKind, name: string): Promise<Resource | null> {
+  const json = await getJson(fetchFn, `${API_URL}/v1/resources/${kind}/${encodeURIComponent(name)}`);
+  return json ? mapResource(json) : null;
+}
+
+export async function fetchSpotlightQueue(
+  fetchFn: Fetch,
+  sessionKey: string,
+  page: number,
+  removal: boolean,
+): Promise<Paged<NominatedChart> | null> {
+  const json = await getJson(fetchFn, `${API_URL}/v1/staff/spotlight?page=${page}${removal ? "&removal=true" : ""}`, auth(sessionKey));
+  return paged(json, (n) => ({
+    chart: mapChart(n.chart as Raw),
+    nominations: num(n.nominations),
+    needed: num(n.needed, 1),
+    nominated: !!n.nominated,
+    own: !!n.own,
+    latest: str(n.latest),
+  }));
+}
+
+export const mapProviders = (body: unknown): Provider[] | undefined =>
+  Array.isArray(body) ? PROVIDERS.filter((provider) => body.includes(provider)) : undefined;
+
+export async function fetchConnections(fetchFn: Fetch, sessionKey: string): Promise<ConnectionInfo[] | null> {
+  const list = await getList(fetchFn, `${API_URL}/v1/me/connections`, auth(sessionKey));
+  if (!list) return null;
+  return list.flatMap((c) => {
+    const provider = PROVIDERS.find((p) => p === c.provider);
+    return provider ? [{ provider, display_name: str(c.display_name) || null, linked_at: str(c.linked_at) }] : [];
+  });
+}
+
+export async function fetchSettings(fetchFn: Fetch, sessionKey: string): Promise<AccountSettings | null> {
+  const json = await getJson(fetchFn, `${API_URL}/v1/me/settings`, auth(sessionKey));
+  if (!json) return null;
+  const notifications = json.notifications && typeof json.notifications === "object" ? (json.notifications as Raw) : {};
+  return {
+    collaboration_invites: !!json.collaboration_invites,
+    notifications: Object.fromEntries(Object.entries(notifications).filter((entry): entry is [string, boolean] => typeof entry[1] === "boolean")),
+  };
+}
+
+// only the fields given change, notifications is replaced as a whole
+export function updateSettings(sessionKey: string, changes: Partial<AccountSettings>): Promise<Result> {
+  const json = jsonBody(changes);
+  return send(`${API_URL}/v1/me/settings`, { method: "PATCH", headers: { ...json.headers, ...bearer(sessionKey) }, body: json.body });
 }
 
 export async function fetchMe(fetchFn: Fetch, sessionKey: string): Promise<Account | null> {

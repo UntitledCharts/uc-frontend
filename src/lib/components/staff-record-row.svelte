@@ -36,7 +36,7 @@
 <li class="bg-muted/40 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2.5 text-xs">
   <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
     {#if record.account.sonolus_id}
-      <a href={staffUserPath(record.account.sonolus_id)} class="font-semibold hover:underline">{record.display_name || record.account.sonolus_username}</a>
+      <a href={staffUserPath(record.account.sonolus_id)} class="link font-semibold">{record.display_name || record.account.sonolus_username}</a>
     {:else}
       <span class="font-semibold">{record.display_name || t("generic.deletedAccount")}</span>
     {/if}
@@ -46,7 +46,7 @@
     <span class="text-muted-foreground tabular-nums">{record.nperfect} / {record.ngreat} / {record.ngood} / {record.nmiss}</span>
     <span class="text-muted-foreground" title={fullDate(record.created_at)}>{relativeTime(record.created_at)}</span>
     {#if chart}
-      <a href={staffChartPath(chart.id)} class="text-primary inline-flex min-w-0 items-center gap-1 font-medium hover:underline">
+      <a href={staffChartPath(chart.id)} class="link inline-flex min-w-0 items-center gap-1 font-medium">
         <RiMusic2Line class="size-3.5 shrink-0" />
         <span class="truncate"><FormattedText text={chart.title} /></span>
       </a>

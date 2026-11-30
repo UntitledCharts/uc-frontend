@@ -25,7 +25,7 @@
   let message = $state<{ ok: boolean; text: string } | null>(null);
   const key = () => session.sessionKey ?? "";
 
-  // a grant with its own row, as opposed to one that only comes with a role
+  // a grant with its own row, as opposed to one that only comes with a role or permission
   const saved = $derived((grants ?? []).filter((g) => g.granted_at !== null || g.included_by === null).map((g) => g.permission));
 
   async function load(id: string) {
@@ -46,10 +46,10 @@
     load(id);
   });
 
-  const includes = (role: string) => catalog.find((p) => p.permission === role)?.includes ?? [];
-  function expand(role: string): Set<string> {
+  const includes = (permission: string) => catalog.find((p) => p.permission === permission)?.includes ?? [];
+  function expand(permission: string): Set<string> {
     const found = new Set<string>();
-    const pending = [role];
+    const pending = [permission];
     for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
       for (const included of includes(next)) {
         if (found.has(included)) continue;
@@ -59,14 +59,14 @@
     }
     return found;
   }
-  // the outermost staged role a permission comes with, like the api works it out
+  // the outermost staged role or permission it comes with, roles first, like the api works it out
   const includedBy = (permission: string) =>
     catalog.find((p) => p.includes.length && p.permission !== permission && draft.includes(p.permission) && expand(p.permission).has(permission))
       ?.permission ?? null;
 
   const dirty = $derived(draft.length !== saved.length || draft.some((p) => !saved.includes(p)));
-  const roles = $derived(catalog.filter((p) => p.includes.length));
-  const singles = $derived(catalog.filter((p) => !p.includes.length));
+  const roles = $derived(catalog.filter((p) => p.role));
+  const singles = $derived(catalog.filter((p) => !p.role));
   // heading rows fit their text, every 1fr row grows to the tallest box
   const rows = (columns: number) =>
     [roles, singles]
@@ -84,7 +84,7 @@
     busy = true;
     message = null;
     const grant = draft.filter((p) => !saved.includes(p));
-    // a permission a staged role still includes can't be revoked on its own
+    // a permission something staged still includes can't be revoked on its own
     const revoke = saved.filter((p) => !draft.includes(p) && !includedBy(p));
     try {
       for (const [permission, granted] of [...grant.map((p) => [p, true] as const), ...revoke.map((p) => [p, false] as const)]) {

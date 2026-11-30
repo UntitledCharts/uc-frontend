@@ -35,7 +35,7 @@
   --secondary-foreground: oklch(0.23 0.035 252);
   --muted: oklch(0.945 0.013 235);
   --muted-foreground: oklch(0.5 0.03 245);
-  --accent: oklch(0.56 0.1 190);
+  --accent: oklch(0.5 0.1 190);
   --accent-foreground: oklch(0.98 0.01 190);
   --destructive: oklch(0.58 0.21 25);
   --bc: oklch(0.885 0.016 235);
@@ -57,6 +57,8 @@
   --sidebar-ring: var(--primary);
   --featured: oklch(0.2 0.035 252);
   --featured-foreground: oklch(0.97 0.01 230);
+  /* links on the featured surface, which stays dark in both themes */
+  --featured-accent: oklch(0.8 0.12 188);
 
   /* Meanings that had no name and were written as raw palette colours (files/design/02-foundations.md).
      The values are the ones already in use: rose-400, amber-400 on amber-950. */
@@ -217,7 +219,17 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-a { color: inherit; }
+/* a text link: the accent colour, underlined on hover and keyboard focus. Dark surfaces in a light page
+   set --accent to their own link colour. daisyUI's own .link underlines all the time, this wins over it. */
+@utility link {
+  color: var(--accent);
+  text-decoration-line: none;
+  text-underline-offset: 0.18em;
+  &:hover,
+  &:focus-visible {
+    text-decoration-line: underline;
+  }
+}
 
 /* Tints a subtree with a colour picked from an image (see src/lib/ambient.ts, which sets --amb*).
    The base values repeat the theme's own, since a variable can't be mixed with itself. */

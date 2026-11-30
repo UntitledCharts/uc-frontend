@@ -14,14 +14,17 @@ export const MOD_PERMISSIONS = [
   "comment.delete",
   "leaderboard.delete",
   "notification.send",
+  "report.manage",
   "staff.log",
+  "resources.moderate",
 ] as const;
-export const ADMIN_ONLY_PERMISSIONS = ["account.ban", "account.delete", "staff.manage", "badge.manage"] as const;
+export const ADMIN_ONLY_PERMISSIONS = ["chart.force_spotlight", "account.ban", "account.delete", "staff.manage", "badge.manage"] as const;
 export const STAFF_PERMISSIONS: readonly string[] = [
   ...MOD_PERMISSIONS,
   ...ADMIN_ONLY_PERMISSIONS,
   "chart.hard_delete",
   "account.hard_delete",
+  "resources.official",
   "role.mod",
   "role.admin",
   "role.superadmin",
@@ -31,6 +34,7 @@ export const ADMIN_BADGE_PERMISSIONS: readonly string[] = [
   ...ADMIN_ONLY_PERMISSIONS,
   "chart.hard_delete",
   "account.hard_delete",
+  "resources.official",
   "role.admin",
   "role.superadmin",
 ];
@@ -54,13 +58,24 @@ export const STAFF_ACTIONS = [
   "permission_revoke",
   "badge_grant",
   "badge_revoke",
+  "report_resolve",
+  "report_dismiss",
+  "spotlight_nominate",
+  "spotlight_withdraw",
+  "spotlight_removal_nominate",
+  "spotlight_removal_withdraw",
+  "resource_edit",
+  "resource_files",
+  "resource_delete",
 ] as const;
-export const STAFF_TARGETS = ["chart", "account", "comment", "record"] as const;
+export const STAFF_TARGETS = ["chart", "account", "comment", "record", "report", "resource"] as const;
 export const STAFF_TARGET_LABELS: Record<(typeof STAFF_TARGETS)[number], string> = {
   chart: "staff.targets.chart",
   account: "generic.account",
   comment: "staff.targets.comment",
   record: "staff.targets.record",
+  report: "staff.targets.report",
+  resource: "staff.targets.resource",
 };
 
 // permissions the staff user view uses
@@ -139,7 +154,7 @@ export type Chart = {
   custom_tags: string[];
   difficulty: Difficulty | null;
   description: string | null;
-  // 0 not picked, 1 staff pick
+  // 0 not picked, 1 staff pick, 2 spotlight
   chart_tier: number;
   revision: number;
   status: "PUBLIC" | "UNLISTED" | "PRIVATE";
@@ -155,8 +170,36 @@ export type Chart = {
   deleted_at: string | null;
 };
 
+// a Spotlight Chart counts as a staff pick too
 export const STAFF_PICK_TIER = 1;
+export const SPOTLIGHT_TIER = 2;
+// the chart_tiers filter for staff picks, Spotlight Charts included
+export const STAFF_PICK_TIERS = `${STAFF_PICK_TIER},${SPOTLIGHT_TIER}`;
+
+// in the order the official resources tabs list them
+export const RESOURCE_KINDS = ["engine", "effect", "skin", "particle"] as const;
+export type ResourceKind = (typeof RESOURCE_KINDS)[number];
+export type Resource = {
+  kind: ResourceKind;
+  // Sonolus item name, unique within the kind
+  name: string;
+  official: boolean;
+  // its files were uploaded under an older Sonolus version
+  outdated: boolean;
+  title: string;
+  subtitle: string;
+  description: string;
+  // an official one credits whoever made it, any other names its owner as username#handle
+  author: string;
+  thumbnail: string | null;
+  // download url per Sonolus item field, like data, texture or playData
+  files: Record<string, string>;
+  // kind-specific, an engine's names the skin, effect and particle it defaults to
+  settings: Record<string, unknown>;
+  updated_at: string;
+};
 export const isStaffPick = (chart: Pick<Chart, "chart_tier">): boolean => chart.chart_tier >= STAFF_PICK_TIER;
+export const isSpotlight = (chart: Pick<Chart, "chart_tier">): boolean => chart.chart_tier >= SPOTLIGHT_TIER;
 
 export type ChartViewer = {
   is_owner: boolean;
@@ -233,7 +276,8 @@ export type PermissionGrant = {
 };
 
 // roles come first, includes lists what a role grants with it
-export type PermissionInfo = { permission: string; description_key: string; includes: string[] };
+// includes is what comes with it, roles and a few single permissions like report.manage have some
+export type PermissionInfo = { permission: string; description_key: string; role: boolean; includes: string[] };
 
 export type ElevatedAccount = { account: Account; permissions: string[] };
 
@@ -246,6 +290,48 @@ export type BadgeInfo = {
   kind: "automatic" | "script" | "grantable";
   image: string | null;
 };
+
+// replays take an explanation instead of a reason
+export type ReportTarget = "chart" | "comment" | "replay";
+export const REPORT_TARGETS: readonly ReportTarget[] = ["chart", "comment", "replay"];
+export type ReportStatus = "open" | "resolved" | "dismissed";
+export const REPORT_STATUSES: readonly ReportStatus[] = ["open", "resolved", "dismissed"];
+export type ReportReasons = { chart: string[]; comment: string[] };
+
+// chart is null when staff can't see it, comment and record once they're gone, resolver when a deletion closed it
+export type Report = {
+  id: number;
+  target_type: ReportTarget;
+  chart: Chart | null;
+  comment: Comment | null;
+  record: ScoreEntry | null;
+  reporter: AccountSummary | null;
+  reason: string | null;
+  explanation: string | null;
+  status: ReportStatus;
+  resolver: AccountSummary | null;
+  note: string | null;
+  resolved_at: string | null;
+  created_at: string;
+};
+
+export type SpotlightNomination = { nominator: AccountSummary; created_at: string };
+// needed nominations make a chart a spotlight chart, or take it back to a staff pick; own means you can't nominate it
+export type ChartSpotlight = {
+  needed: number;
+  own: boolean;
+  nominations: SpotlightNomination[];
+  removal_nominations: SpotlightNomination[];
+};
+export type NominatedChart = { chart: Chart; nominations: number; needed: number; nominated: boolean; own: boolean; latest: string };
+
+export const PROVIDERS = ["discord", "google"] as const;
+export type Provider = (typeof PROVIDERS)[number];
+export const PROVIDER_NAMES: Record<Provider, string> = { discord: "Discord", google: "Google" };
+export type ConnectionInfo = { provider: Provider; display_name: string | null; linked_at: string };
+
+// notifications maps a template key to whether it's sent, only for templates people may turn off (none yet)
+export type AccountSettings = { collaboration_invites: boolean; notifications: Record<string, boolean> };
 
 // actor is null for the admin key or a deleted account
 export type StaffAction = {

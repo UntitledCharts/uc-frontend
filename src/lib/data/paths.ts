@@ -13,6 +13,10 @@ export const staffChartPath = (chartId: string) => `/staff/charts/${chartId}`;
 
 export const staffUserPath = (account: string | number) => `/staff/users/${encodeURIComponent(String(account))}`;
 
+// a path on this site to go to next, anything else could leave it
+export const safePath = (raw: string | null | undefined, fallback: string): string =>
+  raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : fallback;
+
 // the handle or account id in a pasted handle, id or profile link, null without one
 export function accountRefIn(text: string): string | null {
   const value = text.trim();
@@ -34,3 +38,9 @@ export function chartIdIn(text: string): string | null {
 
 // chart and user text may carry :emoji: codes; this is the text without them, for titles and links
 export const plainText = (text: string) => text.replace(/:[a-zA-Z0-9_]+:/g, "").trim();
+
+// the login page, coming back to `url` once logged in; on the login page itself its own next stays
+export function loginPath(url: URL): string {
+  if (url.pathname === "/login") return `${url.pathname}${url.search}`;
+  return `/login?next=${encodeURIComponent(`${url.pathname}${url.search}${url.hash}`)}`;
+}

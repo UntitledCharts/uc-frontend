@@ -10,12 +10,13 @@
   import Modal from "./modal.svelte";
   import Button from "./button.svelte";
   import OptionsMenu, { menuRow } from "./options-menu.svelte";
+  import ReportDialog from "./report-dialog.svelte";
   import { cn } from "$lib/utils.js";
-  import { RiDeleteBinLine } from "$lib/icons.js";
+  import { RiDeleteBinLine, RiFlagLine } from "$lib/icons.js";
 
   // Comments on a chart: a plain list. The charter's own are marked and long ones fold. Each comment's
   // options (⋯) appear for its writer, and for staff with comment.delete who hold every staff permission
-  // the writer holds; the API checks the same rule when a delete is sent.
+  // the writer holds; the API checks the same rule when a delete is sent. Anyone else signed in can report it.
   let {
     comments = $bindable(),
     chartId,
@@ -27,6 +28,11 @@
   const canManage = (c: Comment) =>
     !!session.user &&
     (c.is_own || (viewer.includes("comment.delete") && c.account.permissions.every((p) => viewer.includes(p))));
+
+  const canReport = (c: Comment) =>
+    !!session.user && !session.user.banned && !c.is_own && c.account.sonolus_id !== session.user.sonolus_id;
+  let reported = $state<Comment | null>(null);
+  let reportOpen = $state(false);
 
   const LONG = 280;
   let unfolded = $state(new Set<number>());
@@ -63,7 +69,7 @@
       </a>
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 pr-8">
-          <a href={userPath(c.account.sonolus_handle)} class="text-sm font-semibold hover:underline">{c.account.sonolus_username}</a>
+          <a href={userPath(c.account.sonolus_handle)} class="link text-sm font-semibold">{c.account.sonolus_username}</a>
           {#if c.account.badges.length}
             <span class="-ml-1 inline-flex items-center gap-1"><AccountBadges badges={c.account.badges} class="size-4" /></span>
           {/if}
@@ -82,28 +88,46 @@
           </button>
         {/if}
       </div>
-      {#if canManage(c)}
+      {#if canManage(c) || canReport(c)}
         <OptionsMenu label={t("levelDetail.commentOptions")} iconClass="size-4" class="text-muted-foreground hover:bg-muted hover:text-foreground absolute top-2.5 right-0 size-8">
           {#snippet items({ big, close })}
-            <button
-              type="button"
-              role="menuitem"
-              onclick={() => {
-                close();
-                pending = c;
-                error = null;
-                confirmOpen = true;
-              }}
-              class={menuRow(big, true)}
-            >
-              <RiDeleteBinLine class="size-4 shrink-0" />{t("levelDetail.deleteComment")}
-            </button>
+            {#if canReport(c)}
+              <button
+                type="button"
+                role="menuitem"
+                onclick={() => {
+                  close();
+                  reported = c;
+                  reportOpen = true;
+                }}
+                class={menuRow(big)}
+              >
+                <RiFlagLine class="size-4 shrink-0" />{t("report.commentTitle")}
+              </button>
+            {/if}
+            {#if canManage(c)}
+              <button
+                type="button"
+                role="menuitem"
+                onclick={() => {
+                  close();
+                  pending = c;
+                  error = null;
+                  confirmOpen = true;
+                }}
+                class={menuRow(big, true)}
+              >
+                <RiDeleteBinLine class="size-4 shrink-0" />{t("levelDetail.deleteComment")}
+              </button>
+            {/if}
           {/snippet}
         </OptionsMenu>
       {/if}
     </li>
   {/each}
 </ul>
+
+<ReportDialog bind:open={reportOpen} subject={reported && { kind: "comment", chartId, commentId: reported.id }} />
 
 <Modal bind:open={confirmOpen}>
   <div role="alertdialog" aria-labelledby="del-comment-title" class="space-y-4 p-1">

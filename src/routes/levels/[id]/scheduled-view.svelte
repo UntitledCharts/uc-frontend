@@ -179,9 +179,9 @@
           <a
             href={`/users/${chart.author_handle}`}
             {@attach hoverCard(chart.author)}
-            class="text-muted-foreground hover:text-foreground inline-block text-sm transition-colors"
+            class="link inline-block text-sm"
           >
-            {#each segments(t("levelDetail.chartedBy")) as part, i (i)}{#if part === 1}<span class="text-accent font-semibold"><FormattedText text={chart.chart_design} /></span>{:else if typeof part === "string"}{part}{/if}{/each}
+            {#each segments(t("levelDetail.chartedBy")) as part, i (i)}{#if part === 1}<span class="font-semibold"><FormattedText text={chart.chart_design} /></span>{:else if typeof part === "string"}{part}{/if}{/each}
           </a>
         </div>
       </div>

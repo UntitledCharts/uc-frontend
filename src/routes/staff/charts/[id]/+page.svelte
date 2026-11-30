@@ -7,6 +7,7 @@
   import FormattedText from "$lib/components/formatted-text.svelte";
   import ChartFields from "$lib/components/chart-fields.svelte";
   import StaffChartPanel from "$lib/components/staff-chart-panel.svelte";
+  import StaffSpotlight from "$lib/components/staff-spotlight.svelte";
   import SaveBar from "$lib/components/save-bar.svelte";
   import StaffSection from "$lib/components/staff-section.svelte";
   import StaffCommentRow from "$lib/components/staff-comment-row.svelte";
@@ -29,11 +30,13 @@
     fetchChartComments,
     fetchLeaderboard,
     fullDate,
+    isSpotlight,
     isStaffPick,
     levelPath,
     nextInQueue,
     blankField,
     ratingProblem,
+    reasonName,
     relativeTime,
     reviewChart,
     staffChartPath,
@@ -49,6 +52,7 @@
     type ChartRevision,
     type ChartVisibilityChange,
     type Failure,
+    type Report,
     type RevisionChange,
   } from "$lib/data/index.js";
   import {
@@ -59,9 +63,12 @@
     RiExternalLinkLine,
     RiEyeLine,
     RiFileList3Line,
+    RiFlagLine,
+    RiAwardFill,
     RiStarFill,
     RiTrophyLine,
   } from "$lib/icons.js";
+  import CharCount from "$lib/components/char-count.svelte";
 
   // one chart as staff see it, review last with its history beside it
   let { data } = $props();
@@ -72,6 +79,8 @@
   const canEdit = $derived(session.can("chart.metadata") && !chart.deleted_at);
   const canComments = $derived(session.can("comment.delete"));
   const canRecords = $derived(session.can("leaderboard.delete"));
+  const canReports = $derived(session.can("report.manage"));
+  const canHistory = $derived(canReview || canReports);
   const key = () => session.sessionKey ?? "";
 
   const comments = new PagedList<Comment>((page) => fetchChartComments(fetch, chart.id, page, key()));
@@ -120,13 +129,27 @@
     background: "generic.backgroundImage",
   };
 
-  // a revision's reviews and visibility changes, oldest first
-  type Event = { at: string } & ({ review: ChartReview } | { change: ChartVisibilityChange });
+  // a revision's reviews, visibility changes and the reports sent while it was current, oldest first
+  type Event = { at: string } & ({ review: ChartReview } | { change: ChartVisibilityChange } | { report: Report });
+  const reportRevisions = $derived.by(() => {
+    const revisions = [...(data.revisions ?? [])].sort((a, b) => a.revision - b.revision);
+    const owners = new Map<number, number>();
+    for (const report of data.reports ?? []) {
+      const at = Date.parse(report.created_at);
+      const owner = revisions.filter((r) => Date.parse(r.created_at) <= at).at(-1) ?? revisions[0];
+      if (owner) owners.set(report.id, owner.revision);
+    }
+    return owners;
+  });
+  const reportsIn = (revision: ChartRevision): Report[] =>
+    (data.reports ?? []).filter((report) => reportRevisions.get(report.id) === revision.revision);
   const events = (revision: ChartRevision): Event[] =>
     [
       ...revision.reviews.map((review) => ({ at: review.created_at, review })),
       ...revision.visibility_changes.map((change) => ({ at: change.created_at, change })),
+      ...reportsIn(revision).map((report) => ({ at: report.created_at, report })),
     ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const reportStatus = (report: Report) => t(`staff.reportStatus.${report.status}`);
 
   const when = (iso: string | null) =>
     iso ? new Date(iso).toLocaleString(i18n.locale, { dateStyle: "medium", timeStyle: "short" }) : "";
@@ -266,15 +289,23 @@
 
 <Seo title={chart?.title ?? t("staff.dashboard")} metaTitle="Staff dashboard" />
 
-{#snippet eventHeader(account: AccountSummary | null, change: ChartVisibilityChange | null, byStaff: boolean, at: string, review: boolean)}
+{#snippet eventHeader(
+  account: AccountSummary | null,
+  change: ChartVisibilityChange | null,
+  byStaff: boolean,
+  at: string,
+  kind: "review" | "visibility" | "report",
+)}
   <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-    {#if review}
+    {#if kind === "review"}
       <RiCheckLine class="size-3.5 text-emerald-500" />
+    {:else if kind === "report"}
+      <RiFlagLine class="size-3.5 text-rose-500" />
     {:else}
       <RiEyeLine class="text-primary size-3.5" />
     {/if}
     {#if account}
-      <a href={staffUserPath(account.id)} class="font-semibold hover:underline">{account.username}</a>
+      <a href={staffUserPath(account.id)} class="link font-semibold">{account.username}</a>
     {:else if change?.via_admin_key}
       <span class="font-semibold">{t("staff.adminKey")}</span>
     {:else if change?.kind !== "scheduled_publish"}
@@ -287,7 +318,38 @@
   </div>
 {/snippet}
 
-<div class={cn("grid gap-6", canReview && "lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:items-start")}>
+{#snippet reportEvent(report: Report)}
+  {@render eventHeader(report.reporter, null, false, report.created_at, "report")}
+  <div class="flex flex-wrap items-center gap-1.5">
+    <p class="text-sm">{t("staff.reportedEvent", [report.reason ? reasonName("chart", report.reason) : ""])}</p>
+    <span
+      class={cn(
+        chip,
+        "py-px text-[10px]",
+        report.status === "open" ? "border-rose-400/40 bg-rose-400/10 text-rose-600 dark:text-rose-300" : "text-muted-foreground",
+      )}
+    >
+      {reportStatus(report)}
+    </span>
+  </div>
+  {#if report.explanation}
+    <p class="text-sm wrap-break-word whitespace-pre-line">{report.explanation}</p>
+  {/if}
+  {#if report.status !== "open"}
+    {@const resolver = report.resolver}
+    <p class="text-muted-foreground text-xs">
+      {#each segments(t("generic.by")) as part, i (i)}
+        {#if part === 1}
+          {#if resolver}<a href={staffUserPath(resolver.id)} class="link font-semibold">{resolver.username}</a>
+          {:else}<span class="font-semibold">{t("generic.deletedAccount")}</span>{/if}
+        {:else if typeof part === "string"}{part}{/if}
+      {/each}
+    </p>
+    {#if report.note}<p class="text-sm wrap-break-word whitespace-pre-line">{report.note}</p>{/if}
+  {/if}
+{/snippet}
+
+<div class={cn("grid gap-6", canHistory && "lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:items-start")}>
   <div class="min-w-0 space-y-6">
     <section class="bg-card overflow-hidden rounded-3xl border">
       <div class="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
@@ -295,7 +357,12 @@
         <div class="min-w-0 flex-1 space-y-1.5">
           <div class="flex flex-wrap items-center gap-1.5">
             <LevelBadge level={chart.rating} size="sm" />
-            {#if isStaffPick(chart)}
+            {#if isSpotlight(chart)}
+              <span class={cn(chip, "inline-flex items-center gap-1 border-amber-400/40 bg-amber-400/15 text-amber-700 dark:text-amber-300")}>
+                <RiAwardFill class="size-3" />
+                {t("generic.spotlight")}
+              </span>
+            {:else if isStaffPick(chart)}
               <span class={cn(chip, "inline-flex items-center gap-1 border-amber-400/40 bg-amber-400/15 text-amber-700 dark:text-amber-300")}>
                 <RiStarFill class="size-3" />
                 {t("generic.staffPick")}
@@ -311,7 +378,7 @@
           <p class="text-muted-foreground text-sm">
             {#each segments(t("generic.by")) as part, i (i)}
               {#if part === 1}
-                <a href={staffUserPath(chart.author)} class="text-accent font-bold hover:underline"><FormattedText text={chart.chart_design} /></a>
+                <a href={staffUserPath(chart.author)} class="link font-bold"><FormattedText text={chart.chart_design} /></a>
               {:else if typeof part === "string"}{part}{/if}
             {/each}
           </p>
@@ -338,6 +405,11 @@
     </section>
 
     <StaffChartPanel {chart} staffView />
+
+    <!-- your own charts and collaborations get no nominations box, you can't nominate those -->
+    {#if session.can("chart.tier") && !chart.viewer.is_owner && !chart.viewer.chart_permissions.length}
+      <StaffSpotlight {chart} />
+    {/if}
 
     {#if canEdit}
       <form onsubmit={saveDetails} class="bg-card space-y-4 rounded-3xl border p-4 sm:p-5">
@@ -433,7 +505,10 @@
               </p>
             {/if}
             <label class="block space-y-1.5">
-              <span class="text-sm font-medium">{t("staff.reviewNote")} <span class="text-muted-foreground font-normal">{t("generic.optional")}</span></span>
+              <span class="flex items-baseline justify-between gap-2">
+                <span class="text-sm font-medium">{t("staff.reviewNote")} <span class="text-muted-foreground font-normal">{t("generic.optional")}</span></span>
+                <CharCount value={note} max={limits.text.review_note} />
+              </span>
               <textarea
                 bind:value={note}
                 rows={3}
@@ -474,14 +549,28 @@
     {/if}
   </div>
 
-  {#if canReview}
+  {#if canHistory}
     <aside class="min-w-0 lg:sticky lg:top-24">
       <section class="bg-card space-y-4 rounded-3xl border p-4 sm:p-5 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
         <h2 class="inline-flex items-center gap-2 text-base font-semibold">
           <RiFileList3Line class="text-primary size-5" />
           {t("staff.history")}
         </h2>
-        {#if !data.revisions}
+        {#if canReports && !data.reports}
+          <p class="text-muted-foreground text-sm">{t("generic.error")}</p>
+        {/if}
+        {#if !canReview}
+          <!-- without chart.review there are no revisions to sort the reports into -->
+          {#if data.reports?.length}
+            <ul class="space-y-1.5">
+              {#each data.reports as report (report.id)}
+                <li class="bg-muted/40 space-y-1 rounded-xl px-3 py-2">{@render reportEvent(report)}</li>
+              {/each}
+            </ul>
+          {:else if data.reports}
+            <p class="text-muted-foreground text-sm">{t("staff.noReports")}</p>
+          {/if}
+        {:else if !data.revisions}
           <p class="text-muted-foreground text-sm">{t("generic.error")}</p>
         {:else}
           <ol class="space-y-4">
@@ -509,13 +598,15 @@
                     {#each events(revision) as event, i (i)}
                       <li class="bg-muted/40 space-y-1 rounded-xl px-3 py-2">
                         {#if "review" in event}
-                          {@render eventHeader(event.review.reviewer, null, false, event.at, true)}
+                          {@render eventHeader(event.review.reviewer, null, false, event.at, "review")}
                           <p class="text-sm">{t("staff.reviewedEvent")}</p>
                           {#if event.review.note}
                             <p class="text-sm wrap-break-word whitespace-pre-line">{event.review.note}</p>
                           {/if}
+                        {:else if "report" in event}
+                          {@render reportEvent(event.report)}
                         {:else}
-                          {@render eventHeader(event.change.actor, event.change, event.change.by_staff, event.at, false)}
+                          {@render eventHeader(event.change.actor, event.change, event.change.by_staff, event.at, "visibility")}
                           <p class="text-sm">{describe(event.change)}</p>
                           {#if event.change.notice}
                             <pre

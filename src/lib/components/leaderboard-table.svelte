@@ -1,10 +1,12 @@
 <script lang="ts">
   import GradeLabel from "./grade-label.svelte";
   import AccountBadges from "./account-badges.svelte";
+  import OptionsMenu, { menuRow } from "./options-menu.svelte";
+  import ReportDialog from "./report-dialog.svelte";
   import { t } from "$lib/i18n.svelte.js";
   import type { ScoreEntry, LeaderboardType } from "$lib/data/index.js";
   import { grouped, leaderboardMeta, formatAccuracy, profileUrl, relativeTime, replayName } from "$lib/data/index.js";
-  import { RiPlayFill } from "$lib/icons.js";
+  import { RiFlagLine, RiPlayFill } from "$lib/icons.js";
   import { session } from "$lib/state/session.svelte";
   import { cn } from "$lib/utils.js";
 
@@ -40,6 +42,11 @@
   const isMine = (e: ScoreEntry) => myHandle !== undefined && e.account.sonolus_handle === myHandle;
   const replayHref = (e: ScoreEntry) => (e.replay_data_hash ? `/replays/${replayName(e.chart_id, e.id)}` : null);
 
+  // anyone signed in can report someone else's record
+  const canReport = (e: ScoreEntry) => !!session.user && !session.user.banned && e.account.sonolus_id !== session.user.sonolus_id;
+  let reported = $state<ScoreEntry | null>(null);
+  let reportOpen = $state(false);
+
   // the number this board is ranked by, plus a short label when it isn't the score
   function headline(e: ScoreEntry): { value: string; label?: string } {
     if (focus === "accuracy") return { value: formatAccuracy(e.accuracy_score) };
@@ -65,6 +72,58 @@
       </div>
     {/each}
   </dl>
+{/snippet}
+
+{#snippet options(e: ScoreEntry)}
+  {#if canReport(e)}
+    <OptionsMenu label={t("leaderboard.recordOptions")} iconClass="size-4" class="text-muted-foreground hover:bg-muted hover:text-foreground size-8">
+      {#snippet items({ big, close })}
+        <button
+          type="button"
+          role="menuitem"
+          onclick={() => {
+            close();
+            reported = e;
+            reportOpen = true;
+          }}
+          class={menuRow(big)}
+        >
+          <RiFlagLine class="size-4 shrink-0" />{t("report.replayTitle")}
+        </button>
+      {/snippet}
+    </OptionsMenu>
+  {:else if session.user && !session.user.banned}
+    <!-- keeps the play buttons lined up with the rows that have a menu -->
+    <span class="size-8 shrink-0"></span>
+  {/if}
+{/snippet}
+
+{#snippet compactOptions(e: ScoreEntry)}
+  {#if replayHref(e) || canReport(e)}
+    <OptionsMenu label={t("leaderboard.recordOptions")} iconClass="size-4" class="text-muted-foreground hover:bg-muted hover:text-foreground size-8 shrink-0">
+      {#snippet items({ big, close })}
+        {#if replayHref(e)}
+          <a href={replayHref(e)} role="menuitem" onclick={close} class={menuRow(big)}>
+            <RiPlayFill class="size-4 shrink-0" />{t("replay.watchReplay")}
+          </a>
+        {/if}
+        {#if canReport(e)}
+          <button
+            type="button"
+            role="menuitem"
+            onclick={() => {
+              close();
+              reported = e;
+              reportOpen = true;
+            }}
+            class={menuRow(big)}
+          >
+            <RiFlagLine class="size-4 shrink-0" />{t("report.replayTitle")}
+          </button>
+        {/if}
+      {/snippet}
+    </OptionsMenu>
+  {/if}
 {/snippet}
 
 {#snippet replayButton(e: ScoreEntry)}
@@ -106,7 +165,7 @@
             {t("leaderboard.topScore")}
           </p>
           <div class="flex min-w-0 items-center gap-1.5">
-            <a href={`/users/${top.account.sonolus_handle}`} class="truncate font-bold hover:underline">{top.account.sonolus_username}</a>
+            <a href={`/users/${top.account.sonolus_handle}`} class="link truncate font-bold">{top.account.sonolus_username}</a>
             <AccountBadges badges={top.account.badges} class="size-4" />
             {#if isMine(top)}<span class="bg-primary text-primary-foreground shrink-0 rounded px-1.5 text-[10px] font-bold">{t("leaderboard.you")}</span>{/if}
           </div>
@@ -122,6 +181,7 @@
           </a>
           <span class="sm:hidden">{@render replayButton(top)}</span>
         {/if}
+        {@render options(top)}
       </div>
 
       <GradeLabel grade={top.grade} class="text-2xl sm:text-3xl" />
@@ -146,7 +206,7 @@
         {@const head = headline(e)}
         <li
           class={cn(
-            "flex items-center gap-2.5 rounded-2xl px-2.5 py-2 transition-colors sm:gap-3 sm:px-3",
+            "flex items-center gap-2 rounded-2xl px-2 py-2 transition-colors sm:gap-3 sm:px-3",
             isMine(e) ? "bg-primary/15" : "bg-background/45 hover:bg-background/75",
           )}
         >
@@ -162,7 +222,7 @@
 
           <div class="min-w-0 flex-1">
             <div class="flex min-w-0 items-center gap-1.5">
-              <a href={`/users/${e.account.sonolus_handle}`} class="truncate text-sm font-bold hover:underline"
+              <a href={`/users/${e.account.sonolus_handle}`} class="link truncate text-sm font-bold"
                 >{e.account.sonolus_username}</a
               >
               <AccountBadges badges={e.account.badges} class="size-4" />
@@ -188,9 +248,16 @@
             </p>
           </div>
 
-          {@render replayButton(e)}
+          <!-- narrow rows fold watch and report into one menu so the score keeps its room -->
+          <span class="contents sm:hidden">{@render compactOptions(e)}</span>
+          <span class="hidden sm:contents">
+            {@render replayButton(e)}
+            {@render options(e)}
+          </span>
         </li>
       {/each}
     </ol>
   {/if}
 </div>
+
+<ReportDialog bind:open={reportOpen} subject={reported && { kind: "replay", chartId: reported.chart_id, recordId: reported.id }} />

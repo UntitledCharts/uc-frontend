@@ -1,6 +1,6 @@
 import { API_URL } from "$lib/config.js";
-import { mapOfficialTags } from "$lib/data/api.js";
-import type { OfficialTag } from "$lib/data/types.js";
+import { mapOfficialTags, mapProviders } from "$lib/data/api.js";
+import type { OfficialTag, Provider } from "$lib/data/types.js";
 import type { LayoutServerLoad } from "./$types";
 
 const ASSETS_TTL_MS = 300_000;
@@ -32,8 +32,10 @@ const defaultBanner = cached<string | null>(
   null,
 );
 const officialTags = cached<OfficialTag[]>("/v1/tags", (body) => mapOfficialTags(body) ?? undefined, []);
+// the providers people can log in with and link, none means the buttons stay hidden
+const providers = cached<Provider[]>("/v1/sessions/providers", mapProviders, []);
 
 export const load: LayoutServerLoad = async ({ locals, fetch }) => {
-  const [banner, tags] = await Promise.all([defaultBanner(fetch), officialTags(fetch)]);
-  return { lang: locals.lang, discord: locals.discord, defaultBanner: banner, officialTags: tags };
+  const [banner, tags, loginProviders] = await Promise.all([defaultBanner(fetch), officialTags(fetch), providers(fetch)]);
+  return { lang: locals.lang, discord: locals.discord, defaultBanner: banner, officialTags: tags, providers: loginProviders };
 };

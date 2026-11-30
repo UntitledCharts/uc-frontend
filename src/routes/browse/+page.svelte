@@ -21,6 +21,7 @@
     fetchChartsWindow,
     fetchRandomCharts,
     filtersToApiParams,
+    ratedToParam,
     filtersFromQuery,
     filtersToQuery,
     defaultFilters,
@@ -68,6 +69,7 @@
     [
       filters.searchType,
       filters.staffPick,
+      ratedToParam(filters.rated),
       filters.likedByMe,
       filters.sortBy,
       filters.sortOrder,

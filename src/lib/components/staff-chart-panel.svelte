@@ -4,11 +4,27 @@
   import { goto, invalidateAll } from "$app/navigation";
   import { session } from "$lib/state/session.svelte";
   import { setChartTier, setChartConstant, restoreChart, deleteChart, staffFailure } from "$lib/data/staff.js";
-  import { fullDate, isStaffPick, plainText, relativeTime, staffChartPath, STAFF_PICK_TIER, type Chart, type Failure } from "$lib/data/index.js";
+  import {
+    fullDate,
+    plainText,
+    relativeTime,
+    staffChartPath,
+    SPOTLIGHT_TIER,
+    STAFF_PICK_TIER,
+    type Chart,
+    type Failure,
+  } from "$lib/data/index.js";
   import DeleteChartDialog from "./delete-chart-dialog.svelte";
   import ConfirmDialog from "./confirm-dialog.svelte";
   import VisibilityDialog from "./visibility-dialog.svelte";
-  import { RiShieldCheckLine, RiStarFill, RiDeleteBinLine, RiArrowRightLine, RiArrowGoBackLine } from "$lib/icons.js";
+  import {
+    RiShieldCheckLine,
+    RiStarFill,
+    RiDeleteBinLine,
+    RiArrowRightLine,
+    RiArrowGoBackLine,
+    RiAwardFill,
+  } from "$lib/icons.js";
 
   // staff tools gated on the account's permissions, the level page renders without a session
   let { chart, staffView = false }: { chart: Chart & { notice?: string | null }; staffView?: boolean } = $props();
@@ -27,10 +43,17 @@
   let deleteOpen = $state(false);
   let visibilityOpen = $state(false);
   let target = $state<Status>("PRIVATE");
-  const picked = $derived(isStaffPick(chart));
 
   const canVisibility = $derived(session.can("chart.visibility"));
   const canPick = $derived(session.can("chart.tier"));
+  // spotlight only comes from nominations or forcing it on the staff chart page, and only removal nominations end it
+  const tier = $derived(Math.min(chart.chart_tier, SPOTLIGHT_TIER));
+  const tierLocked = $derived(tier === SPOTLIGHT_TIER);
+  const tiers = [
+    { value: 0, key: "generic.none", icon: null },
+    { value: STAFF_PICK_TIER, key: "generic.staffPick", icon: RiStarFill },
+    { value: SPOTLIGHT_TIER, key: "generic.spotlight", icon: RiAwardFill },
+  ];
   const canRerate = $derived(!staffView && session.can("chart.metadata"));
   // deleted charts only reach staff who see hidden ones, restorable until purged
   const canDelete = $derived(session.can("chart.delete") && !chart.deleted_at);
@@ -88,7 +111,7 @@
         {t("staff.title")}
       </h2>
       {#if !staffView}
-        <a href={staffChartPath(chart.id)} class="text-primary inline-flex items-center gap-1 text-sm font-medium hover:underline">
+        <a href={staffChartPath(chart.id)} class="link inline-flex items-center gap-1 text-sm font-medium">
           {t("staff.openInDashboard")}
           <RiArrowRightLine class="size-4" />
         </a>
@@ -132,19 +155,35 @@
       </div>
     {/if}
 
-    {#if canPick || canRerate || canDelete || canHardDelete}
+    {#if canPick}
+      <div class="space-y-1.5">
+        <p class="text-muted-foreground text-xs">{t("staff.tier")}</p>
+        <div class="flex flex-wrap gap-1.5">
+          {#each tiers as choice (choice.value)}
+            <button
+              type="button"
+              disabled={busy || tierLocked || tier === choice.value || choice.value === SPOTLIGHT_TIER}
+              aria-pressed={tier === choice.value}
+              onclick={() => run((k) => setChartTier(k, chart.id, choice.value), t("generic.saved"))}
+              class={cn(
+                pill,
+                tier === choice.value
+                  ? choice.value
+                    ? "border-amber-400/50 bg-amber-400/15 text-amber-600 dark:text-amber-300"
+                    : "border-primary/50 bg-primary/10 text-primary"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {#if choice.icon}<choice.icon class="size-3.5" />{/if}
+              {t(choice.key)}
+            </button>
+          {/each}
+        </div>
+      </div>
+    {/if}
+
+    {#if canRerate || canDelete || canHardDelete}
       <div class="flex flex-wrap items-end gap-3">
-        {#if canPick}
-          <button
-            type="button"
-            disabled={busy}
-            onclick={() => run((k) => setChartTier(k, chart.id, picked ? 0 : STAFF_PICK_TIER), t("generic.saved"))}
-            class={cn(pill, picked ? "border-amber-400/50 bg-amber-400/15 text-amber-600 dark:text-amber-300" : "text-muted-foreground hover:text-foreground")}
-          >
-            <RiStarFill class="size-3.5" />
-            {picked ? t("levelDetail.removeStaffPick") : t("levelDetail.makeStaffPick")}
-          </button>
-        {/if}
 
         {#if canRerate}
           <form

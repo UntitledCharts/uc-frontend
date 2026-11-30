@@ -1,15 +1,16 @@
 <script lang="ts">
   import { t } from "$lib/i18n.svelte.js";
   import { onMount } from "svelte";
+  import { page } from "$app/state";
   import { session } from "$lib/state/session.svelte";
-  import { postComment, type Comment } from "$lib/data/index.js";
+  import { loginPath, postComment, type Comment } from "$lib/data/index.js";
   import { DEFAULT_LIMITS, fetchLimits } from "$lib/data/limits.js";
   import { formFailure } from "$lib/data/uploads.js";
   import CoverArt from "./cover-art.svelte";
   import EmojiTextarea from "./emoji-textarea.svelte";
   import Button from "./button.svelte";
-  import { cn } from "$lib/utils.js";
-  import { RiSendPlaneLine, RiLoginBoxLine } from "$lib/icons.js";
+  import { RiLoginBoxLine, RiSendPlaneLine } from "$lib/icons.js";
+  import CharCount from "./char-count.svelte";
 
   let { chartId, onposted }: { chartId: string; onposted: (comment: Comment) => void } = $props();
 
@@ -59,7 +60,7 @@
       </label>
       <div class="flex flex-wrap items-center justify-end gap-3">
         {#if error}<p role="alert" class="mr-auto text-sm font-medium text-rose-500">{error}</p>{/if}
-        <span class={cn("text-muted-foreground text-[11px] tabular-nums", text.length > max && "text-rose-500")}>{text.length}/{max}</span>
+        <CharCount value={text} {max} />
         <Button type="submit" size="sm" disabled={!canPost} class="rounded-full">
           <RiSendPlaneLine class="size-4" />
           {busy ? t("generic.posting") : t("levelDetail.postComment")}
@@ -70,7 +71,7 @@
 {:else if !session.loading}
   <div class="bg-muted/30 flex flex-col items-start gap-3 rounded-2xl px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
     <p class="text-muted-foreground text-sm">{t("levelDetail.loginToComment")}</p>
-    <Button size="sm" variant="outline" class="shrink-0 rounded-full" onclick={() => session.login()}>
+    <Button size="sm" variant="outline" class="shrink-0 rounded-full" href={loginPath(page.url)}>
       <RiLoginBoxLine class="size-4" />
       {t("generic.logIn")}
     </Button>

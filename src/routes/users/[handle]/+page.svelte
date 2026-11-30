@@ -197,7 +197,7 @@
           </button>
           {#if isMe}
             <a
-              href="/dashboard/settings#profile"
+              href="/dashboard/settings"
               class="hover:bg-muted inline-flex h-11 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors"
             >
               <RiEditLine class="block size-4" />
@@ -308,6 +308,8 @@
           {/if}
         {/if}
       </section>
+
+      <AdSlot />
 
       {#if data.collaborations.length}
         <section class="bg-card min-w-0 space-y-4 rounded-3xl border p-4 sm:p-6">

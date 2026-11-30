@@ -103,7 +103,7 @@
     };
   });
 
-  const fileUrl = $derived(file && media !== "chart" ? URL.createObjectURL(file) : null);
+  const fileUrl = $derived(file && (media === "image" || media === "audio") ? URL.createObjectURL(file) : null);
   $effect(() => {
     const current = fileUrl;
     return () => {
@@ -123,7 +123,9 @@
         : acceptsLabel(kind, limit),
   );
 
-  const Icon = $derived(media === "image" ? RiImageLine : media === "chart" ? RiFileCodeLine : kind === "preview" ? RiMusic2Line : RiFileMusicLine);
+  const Icon = $derived(
+    media === "image" ? RiImageLine : media !== "audio" ? RiFileCodeLine : kind === "preview" ? RiMusic2Line : RiFileMusicLine,
+  );
 
   const pill = "inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors";
 </script>

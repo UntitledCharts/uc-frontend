@@ -26,7 +26,7 @@
 <li class="bg-muted/40 space-y-1.5 rounded-xl px-3 py-2.5">
   <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
     {#if comment.account.sonolus_id}
-      <a href={staffUserPath(comment.account.sonolus_id)} class="font-semibold hover:underline">{comment.account.sonolus_username}</a>
+      <a href={staffUserPath(comment.account.sonolus_id)} class="link font-semibold">{comment.account.sonolus_username}</a>
     {:else}
       <span class="text-muted-foreground font-semibold">{t("generic.deletedAccount")}</span>
     {/if}
@@ -37,7 +37,7 @@
       </span>
     {/if}
     {#if chart}
-      <a href={staffChartPath(chart.id)} class="text-primary inline-flex min-w-0 items-center gap-1 font-medium hover:underline">
+      <a href={staffChartPath(chart.id)} class="link inline-flex min-w-0 items-center gap-1 font-medium">
         <RiMusic2Line class="size-3.5 shrink-0" />
         <span class="truncate"><FormattedText text={chart.title} /></span>
       </a>

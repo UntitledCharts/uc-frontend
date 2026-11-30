@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { cn } from "$lib/utils.js";
+  import { anchorTo, dismissible, holdScroll, portal, type Anchor } from "$lib/portal.js";
   import { tagDescription, tagLabel, type OfficialTag } from "$lib/data/index.js";
 
   let {
@@ -19,6 +20,9 @@
 
   let open = $state(false);
   let root = $state<HTMLDetailsElement>();
+  let summary = $state<HTMLElement>();
+  let list = $state<HTMLUListElement>();
+  let pos = $state<Anchor>({ top: 0, left: 0, width: 0, up: false });
   const inactive = $derived(disabled || !options.length);
 
   function pick(tag: string) {
@@ -26,20 +30,13 @@
     onpick(tag);
   }
 
+  $effect.pre(() => {
+    if (open && summary) pos = anchorTo(summary, 256, 288);
+  });
+
   $effect(() => {
     if (!open) return;
-    function onPointerDown(e: PointerEvent) {
-      if (root && !root.contains(e.target as Node)) open = false;
-    }
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") open = false;
-    }
-    document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("keydown", onKeyDown);
-    };
+    return dismissible(() => [root, list], () => (open = false));
   });
 
   $effect(() => {
@@ -49,6 +46,7 @@
 
 <details bind:this={root} bind:open class={cn("dropdown", inactive && "pointer-events-none opacity-50")}>
   <summary
+    bind:this={summary}
     aria-disabled={inactive}
     tabindex={inactive ? -1 : undefined}
     class={cn(
@@ -58,17 +56,26 @@
   >
     {@render children()}
   </summary>
-  <ul
-    class="bg-popover/80 dropdown-content menu ring-foreground/10 z-50 mt-1 max-h-72 w-64 max-w-[calc(100vw-2rem)] flex-nowrap overflow-y-auto rounded-lg p-1 shadow-md ring-1 backdrop-blur-2xl backdrop-saturate-150"
-  >
-    {#each options as option (option.tag)}
-      {@const description = tagDescription(option.tag)}
-      <li>
-        <button type="button" onclick={() => pick(option.tag)} class="flex flex-col items-start gap-0.5 text-left">
-          <span class="text-sm font-medium">{tagLabel(option.tag)}</span>
-          {#if description}<span class="text-muted-foreground text-xs leading-snug">{description}</span>{/if}
-        </button>
-      </li>
-    {/each}
-  </ul>
+  {#if open}
+    <ul
+      bind:this={list}
+      use:portal
+      use:holdScroll
+      class={cn(
+        "bg-popover/80 menu ring-foreground/10 fixed z-[80] max-h-72 flex-nowrap overflow-y-auto rounded-lg p-1 shadow-md ring-1 backdrop-blur-2xl backdrop-saturate-150",
+        pos.up && "-translate-y-full",
+      )}
+      style={`top:${pos.top}px;left:${pos.left}px;width:${pos.width}px`}
+    >
+      {#each options as option (option.tag)}
+        {@const description = tagDescription(option.tag)}
+        <li>
+          <button type="button" onclick={() => pick(option.tag)} class="flex flex-col items-start gap-0.5 text-left">
+            <span class="text-sm font-medium">{tagLabel(option.tag)}</span>
+            {#if description}<span class="text-muted-foreground text-xs leading-snug">{description}</span>{/if}
+          </button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
 </details>

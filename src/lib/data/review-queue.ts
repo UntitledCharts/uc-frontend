@@ -1,6 +1,6 @@
 import { fetchReviewQueue, type ChartParams } from "./api.js";
 import { defaultFilters, fieldsFromQuery, fieldsToApiParams, type ChartFilterFields } from "./browse.js";
-import { STAFF_PICK_TIER } from "./types.js";
+import { STAFF_PICK_TIERS } from "./types.js";
 
 // queue filters stay for the tab's session so next in queue follows them and skips passed charts
 const QUERY_KEY = "unch:staff:queue";
@@ -9,7 +9,7 @@ const NEXT_PAGES = 5;
 
 export const queueParams = (fields: ChartFilterFields): ChartParams => ({
   ...fieldsToApiParams(fields),
-  ...(fields.staffPick ? { chart_tier: STAFF_PICK_TIER } : {}),
+  ...(fields.staffPick ? { chart_tiers: STAFF_PICK_TIERS } : {}),
 });
 
 export function queueQuery(): string {

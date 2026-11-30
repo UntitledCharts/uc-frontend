@@ -112,7 +112,7 @@
     href="/upload-policy"
     target="_blank"
     rel="noopener"
-    class="text-primary mt-4 inline-flex items-center gap-1 text-sm font-medium hover:underline"
+    class="link mt-4 inline-flex items-center gap-1 text-sm font-medium"
   >
     {t("upload.readPolicy")}
     <RiExternalLinkLine class="size-3.5" aria-hidden="true" />

@@ -5,6 +5,7 @@ export { default as RiArrowLeftSLine } from "remixicon-icon/arrow-left-s-line.sv
 export { default as RiArrowRightLine } from "remixicon-icon/arrow-right-line.svelte";
 export { default as RiArrowRightSLine } from "remixicon-icon/arrow-right-s-line.svelte";
 export { default as RiArrowUpDownLine } from "remixicon-icon/arrow-up-down-line.svelte";
+export { default as RiAwardFill } from "remixicon-icon/award-fill.svelte";
 export { default as RiAwardLine } from "remixicon-icon/award-line.svelte";
 export { default as RiBookmarkLine } from "remixicon-icon/bookmark-line.svelte";
 export { default as RiChat3Line } from "remixicon-icon/chat-3-line.svelte";
@@ -83,3 +84,9 @@ export { default as RiSendPlaneLine } from "remixicon-icon/send-plane-line.svelt
 export { default as RiUser3Line } from "remixicon-icon/user-3-line.svelte";
 export { default as RiTiktokFill } from "remixicon-icon/tiktok-fill.svelte";
 export { default as RiYoutubeFill } from "remixicon-icon/youtube-fill.svelte";
+export { default as RiFlagLine } from "remixicon-icon/flag-line.svelte";
+export { default as RiGoogleFill } from "remixicon-icon/google-fill.svelte";
+export { default as RiLinkM } from "remixicon-icon/link-m.svelte";
+export { default as RiLinkUnlink } from "remixicon-icon/link-unlink.svelte";
+export { default as RiInformationLine } from "remixicon-icon/information-line.svelte";
+export { default as RiAlertLine } from "remixicon-icon/alert-line.svelte";

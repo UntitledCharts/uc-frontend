@@ -81,9 +81,9 @@
   });
 </script>
 
-<section class="bg-card ring-border/70 space-y-4 rounded-2xl border p-5 ring-1">
-  <div class="space-y-0.5">
-    <h2 class="font-semibold">{t("oauth.authorizedApps")}</h2>
+<section class="space-y-4 p-6">
+  <div class="space-y-1">
+    <h2 class="text-base font-semibold">{t("oauth.authorizedApps")}</h2>
     <p class="text-muted-foreground text-sm">
       {t("oauth.authorizedSubtitle")}
     </p>

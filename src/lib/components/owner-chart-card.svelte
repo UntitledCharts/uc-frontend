@@ -4,7 +4,8 @@
   import CoverArt from "./cover-art.svelte";
   import LevelBadge from "./level-badge.svelte";
   import FormattedText from "./formatted-text.svelte";
-  import { RiHeart3Fill, RiChat3Line, RiStarFill, RiEditLine, RiLinksLine, RiCheckLine } from "$lib/icons.js";
+  import { RiHeart3Fill, RiChat3Line, RiEditLine, RiLinksLine, RiCheckLine } from "$lib/icons.js";
+  import { tierIcon, tierLabel } from "$lib/chart-tier.js";
   import { t, i18n } from "$lib/i18n.svelte.js";
   import { cn } from "$lib/utils.js";
   import { prefs } from "$lib/state/preferences.svelte.js";
@@ -49,12 +50,15 @@
       isStaffPick(chart) ? "bg-amber-400 text-amber-950" : "bg-muted text-muted-foreground",
     )}
   >
-    {#if isStaffPick(chart)}<RiStarFill class="size-2.5" /> {t("generic.staff")}{:else}{statusLabel}{/if}
+    {#if isStaffPick(chart)}
+      {@const TierIcon = tierIcon(chart)}
+      <TierIcon class="size-2.5" /> {tierLabel(chart, true)}
+    {:else}{statusLabel}{/if}
   </span>
 {/snippet}
 
 {#snippet title(cls: string)}
-  <a href={viewHref} class={cn("block truncate font-bold hover:underline", cls)}><FormattedText text={chart.title} /></a>
+  <a href={viewHref} class={cn("link block truncate font-bold", cls)}><FormattedText text={chart.title} /></a>
 {/snippet}
 
 {#snippet stats(cls: string)}

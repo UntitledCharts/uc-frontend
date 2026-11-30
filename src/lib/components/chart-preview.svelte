@@ -4,7 +4,18 @@
   import { claimPlayback, releasePlayback } from "$lib/state/now-playing.js";
   import { cn } from "$lib/utils.js";
   import Sheet from "./sheet.svelte";
+  import PreviewResourcesDialog from "./preview-resources-dialog.svelte";
   import { ChartPreview, type ChartPreviewProps } from "$lib/chart-preview";
+  import { i18n } from "$lib/i18n.svelte.js";
+  import {
+    defaultSelection,
+    fetchOfficialResources,
+    previewResources,
+    readSelection,
+    saveSelection,
+    type PreviewSelection,
+    type Resource,
+  } from "$lib/data/index.js";
   import {
     RiPlayFill,
     RiPauseFill,
@@ -17,6 +28,7 @@
     RiAddLine,
     RiErrorWarningLine,
     RiSettings3Line,
+    RiArrowRightSLine,
   } from "$lib/icons.js";
 
   const SETTINGS_KEY = "unch:preview-settings-v3";
@@ -66,6 +78,33 @@
   let muted = $state(false);
   let settingsLoaded = false;
 
+  // the official engines, skins, effects and particles Sonolus offers, the choice is kept in a cookie
+  let resourceList = $state<Resource[] | null>(null);
+  let resourcesFailed = $state(false);
+  let selection = $state<PreviewSelection | null>(null);
+  let resourcesOpen = $state(false);
+  const defaults = $derived(resourceList ? defaultSelection(resourceList, i18n.lang) : null);
+  const resources = $derived(resourceList && selection ? previewResources(resourceList, selection) : null);
+  // nothing to play with, shown as a failed load once play is pressed
+  const resourcesMissing = $derived(resourcesFailed || (resourceList !== null && resources === null));
+  const shownStatus = $derived(resourcesMissing && started ? "error" : status);
+
+  async function loadResources() {
+    resourcesFailed = false;
+    const list = await fetchOfficialResources(fetch);
+    if (!list) {
+      resourcesFailed = true;
+      return;
+    }
+    resourceList = list;
+    selection = readSelection(list, i18n.lang);
+  }
+
+  function applyResources(next: PreviewSelection) {
+    selection = next;
+    saveSelection(next, defaults);
+  }
+
   // the engine draws the background with WebGL, which needs the pixels, and the CDN sends no CORS headers
   const engineBgUrl = $derived(bgUrl ? `/api/image-proxy?url=${encodeURIComponent(bgUrl)}` : null);
 
@@ -107,6 +146,7 @@
   });
 
   function retry() {
+    if (resourcesFailed) void loadResources();
     playing = false;
     status = "idle";
     attempt += 1;
@@ -166,6 +206,7 @@
   });
 
   onMount(() => {
+    void loadResources();
     try {
       const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "null");
       if (saved) {
@@ -285,6 +326,16 @@
     <input type="checkbox" bind:checked={showEffects} class="toggle toggle-primary toggle-sm" />
   </label>
 
+  <button
+    type="button"
+    onclick={() => (resourcesOpen = true)}
+    disabled={!resourceList || !selection}
+    class="flex w-full items-center justify-between gap-3 border-t border-white/10 pt-3 text-left disabled:opacity-50"
+  >
+    <span class="text-sm">{t("preview.resources")}</span>
+    <RiArrowRightSLine class="size-4 text-white/60" />
+  </button>
+
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -328,6 +379,7 @@
         {chartUrl}
         audioUrl={audioUrl || null}
         bgUrl={engineBgUrl}
+        {resources}
         bind:time
         bind:playing
         bind:status
@@ -353,7 +405,7 @@
     </div>
   {/if}
 
-  {#if status === "idle"}
+  {#if shownStatus === "idle"}
     <button
       type="button"
       onclick={start}
@@ -362,7 +414,7 @@
     >
       <RiPlayFill class="block size-16 drop-shadow-[0_4px_16px_rgb(0_0_0/0.6)]" />
     </button>
-  {:else if status === "loading"}
+  {:else if shownStatus === "loading"}
     <div class="absolute inset-0 grid place-items-center bg-slate-950/50 px-8 text-white" role="status">
       <div class="w-full max-w-xs space-y-2 text-center">
         <p class="text-sm font-medium">{t("generic.loading")}</p>
@@ -378,12 +430,12 @@
         </div>
       </div>
     </div>
-  {:else if status === "too-large"}
+  {:else if shownStatus === "too-large"}
     <div class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/70 px-6 text-center text-white">
       <RiErrorWarningLine class="block size-8 text-amber-300" />
       <p class="text-sm">{t("preview.tooLarge")}</p>
     </div>
-  {:else if status === "error"}
+  {:else if shownStatus === "error"}
     <div class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/70 px-6 text-center text-white">
       <RiErrorWarningLine class="block size-8 text-rose-300" />
       <p class="text-sm">{t("preview.loadFailed")}</p>
@@ -525,4 +577,8 @@
       {@render settingsBody()}
     </div>
   </Sheet>
+{/if}
+
+{#if resourceList && selection && defaults}
+  <PreviewResourcesDialog bind:open={resourcesOpen} resources={resourceList} {selection} {defaults} onapply={applyResources} />
 {/if}

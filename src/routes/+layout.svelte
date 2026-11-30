@@ -53,6 +53,19 @@
 		loadPrefs();
 		session.init();
 	});
+
+	// notifications that came in meanwhile show up once the tab is looked at again
+	$effect(() => {
+		const refresh = () => {
+			if (document.visibilityState === "visible") session.refreshUnread();
+		};
+		const timer = setInterval(refresh, 120_000);
+		document.addEventListener("visibilitychange", refresh);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener("visibilitychange", refresh);
+		};
+	});
 </script>
 
 <svelte:head>

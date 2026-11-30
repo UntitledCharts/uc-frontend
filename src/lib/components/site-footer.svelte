@@ -25,11 +25,11 @@
   ];
 </script>
 
-<!-- pushed to the bottom of short pages, still 5rem under long ones -->
-<div class="mt-auto pt-20">
+<!-- pushed to the bottom of short pages, still 3rem under long ones -->
+<div class="mt-auto pt-12">
   <footer class="border-border/60 border-t">
     <div
-      class="text-muted-foreground mx-auto flex max-w-7xl flex-col gap-6 px-4 py-10 sm:flex-row sm:items-start sm:justify-between sm:px-6"
+      class="text-muted-foreground mx-auto flex max-w-7xl flex-col gap-5 px-4 py-5 sm:flex-row sm:items-start sm:justify-between sm:px-6"
     >
       <div class="max-w-sm space-y-2">
         <div class="relative inline-block">
@@ -37,10 +37,10 @@
             src="/miku-sitting.png"
             alt=""
             aria-hidden="true"
-            class="pointer-events-none absolute -top-11 left-0 w-[60px] max-w-none select-none drop-shadow-lg sm:-top-16 sm:-left-1 sm:w-20"
+            class="pointer-events-none absolute -top-9 left-0 w-12 max-w-none select-none drop-shadow-lg sm:-top-13 sm:-left-1 sm:w-16"
           />
           <span
-            class="font-heading from-foreground to-primary bg-linear-to-r bg-clip-text text-2xl font-extrabold tracking-tight text-transparent sm:text-3xl"
+            class="font-heading from-foreground to-primary bg-linear-to-r bg-clip-text text-xl font-extrabold tracking-tight text-transparent sm:text-2xl"
             >UntitledCharts</span
           >
         </div>
@@ -51,14 +51,14 @@
           href={sonolusOpenUrl()}
           target="_blank"
           rel="noopener noreferrer"
-          class="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white! transition-all hover:opacity-90"
+          class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold text-white! transition-all hover:opacity-90"
           style="background: #000; border: 1px solid rgba(255,255,255,0.1)"
         >
           <svg
             fill="currentColor"
             aria-hidden="true"
-            width="18"
-            height="18"
+            width="14"
+            height="14"
             viewBox="0 0 20 20"
             xmlns="http://www.w3.org/2000/svg"
           >
@@ -78,7 +78,7 @@
             <ul class="space-y-1.5">
               {#each group.links as link (link.href)}
                 <li>
-                  <a href={link.href} class="hover:text-foreground text-xs transition-colors"
+                  <a href={link.href} class="link text-xs"
                     >{t(link.label)}</a
                   >
                 </li>
@@ -90,7 +90,7 @@
     </div>
 
     <div
-      class="border-border/60 text-muted-foreground mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t px-4 py-4 text-[11px] sm:px-6"
+      class="border-border/60 text-muted-foreground mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t px-4 py-3 text-[11px] sm:px-6"
     >
       <span>{t("footer.copyright", [new Date().getFullYear()])}</span>
       <div class="flex flex-wrap items-center gap-2">

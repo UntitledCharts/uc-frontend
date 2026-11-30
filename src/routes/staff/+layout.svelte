@@ -10,9 +10,12 @@
   import {
     RiCheckLine,
     RiFileList3Line,
+    RiFlagLine,
     RiMusic2Line,
     RiShieldCheckLine,
     RiShieldUserLine,
+    RiAwardLine,
+    RiStackLine,
     RiTeamLine,
   } from "$lib/icons.js";
 
@@ -22,7 +25,10 @@
   const tabs = $derived(
     [
       { href: "/staff/queue", key: "staff.reviewQueue", icon: RiCheckLine, show: session.can("chart.review") },
+      { href: "/staff/reports", key: "staff.reports", icon: RiFlagLine, show: session.can("report.manage") },
+      { href: "/staff/spotlight", key: "generic.spotlight", icon: RiAwardLine, show: session.can("chart.tier") },
       { href: "/staff/charts", key: "generic.charts", icon: RiMusic2Line, show: true },
+      { href: "/staff/resources", key: "staff.officialResources", icon: RiStackLine, show: session.can("resources.official") },
       { href: "/staff/users", key: "generic.users", icon: RiTeamLine, show: STAFF_USER_PERMISSIONS.some(session.can) },
       { href: "/staff/elevated", key: "staff.elevated", icon: RiShieldUserLine, show: session.can("staff.manage") },
       { href: "/staff/log", key: "staff.log", icon: RiFileList3Line, show: session.can("staff.log") },

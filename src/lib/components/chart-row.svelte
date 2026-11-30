@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { t } from "$lib/i18n.svelte.js";
   import type { Chart } from "$lib/data/index.js";
   import { compact, relativeTime, coverUrl, previewProxyUrl, chartDate, fullDate, chartLabels, isStaffPick } from "$lib/data/index.js";
   import { hoverCard } from "$lib/state/author-card.svelte.js";
@@ -7,7 +6,8 @@
   import LevelBadge from "./level-badge.svelte";
   import Waveform from "./waveform.svelte";
   import FormattedText from "./formatted-text.svelte";
-  import { RiHeart3Fill, RiChat3Line, RiStarFill, RiTimeLine } from "$lib/icons.js";
+  import { RiHeart3Fill, RiChat3Line, RiTimeLine } from "$lib/icons.js";
+  import { tierIcon, tierLabel } from "$lib/chart-tier.js";
 
   let { chart }: { chart: Chart } = $props();
 
@@ -35,17 +35,18 @@
         >
       </h3>
       {#if isStaffPick(chart)}
+        {@const TierIcon = tierIcon(chart)}
         <span
           class="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-amber-950"
         >
-          <RiStarFill class="size-2.5" />
-          {t("generic.staff")}
+          <TierIcon class="size-2.5" />
+          {tierLabel(chart, true)}
         </span>
       {/if}
     </div>
 
     <p class="text-muted-foreground truncate text-xs">
-      <a href={`/users/${chart.author_handle}`} {@attach hoverCard(chart.author)} class="text-accent relative z-10 font-bold hover:underline"
+      <a href={`/users/${chart.author_handle}`} {@attach hoverCard(chart.author)} class="link relative z-10 font-bold"
         >{chart.chart_design}</a
       >
       · <FormattedText text={chart.artists} />
