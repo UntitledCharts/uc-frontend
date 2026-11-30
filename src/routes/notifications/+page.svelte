@@ -74,9 +74,7 @@
     const stale = () => filterSig() !== sig || key() !== sessionKey;
     if (!shown.unread) {
       const result = await fetchNotifications(fetch, sessionKey, index, size, shown);
-      if (stale()) return null;
-      if (result && (await markNotificationsRead(sessionKey, result.data)).ok) await session.refreshUnread();
-      return result;
+      return stale() ? null : result;
     }
     let rows = unreadRows;
     if (!rows) {
@@ -84,10 +82,17 @@
       if (!rows || stale()) return null;
       unreadRows = rows;
     }
-    const pageRows = rows.slice(index * size, (index + 1) * size);
-    if (stale()) return null;
-    if ((await markNotificationsRead(sessionKey, pageRows)).ok) await session.refreshUnread();
-    return { data: pageRows, pageCount: Math.max(1, Math.ceil(rows.length / size)) };
+    return { data: rows.slice(index * size, (index + 1) * size), pageCount: Math.max(1, Math.ceil(rows.length / size)) };
+  });
+
+  // what's on screen is read, a load that was replaced before it showed marks nothing
+  $effect(() => {
+    const shownItems = list.items;
+    const sessionKey = session.sessionKey;
+    if (!sessionKey || !shownItems.length) return;
+    markNotificationsRead(sessionKey, shownItems).then((res) => {
+      if (res.ok && sessionKey === session.sessionKey) void session.refreshUnread();
+    });
   });
 
   let filterFor = filterSig();

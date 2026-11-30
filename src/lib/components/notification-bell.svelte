@@ -36,7 +36,8 @@
     if (result) {
       items = result.data;
       loaded = true;
-      if ((await markNotificationsRead(key, result.data)).ok) await session.refreshUnread();
+      // closed before they came in, so nobody saw them
+      if (open && (await markNotificationsRead(key, result.data)).ok) await session.refreshUnread();
     }
     loading = false;
   }
