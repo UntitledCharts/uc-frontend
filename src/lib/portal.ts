@@ -28,17 +28,26 @@ export function anchorTo(trigger: HTMLElement, minWidth: number, maxHeight: numb
 // move it, and Escape or Tab close the list and hand focus back to the trigger
 export function menuFocus(node: HTMLElement, options: { trigger: () => HTMLElement | undefined; close: () => void }) {
   const items = () => [...node.querySelectorAll<HTMLElement>('[role="option"]')];
-  (node.querySelector<HTMLElement>('[aria-selected="true"]') ?? items()[0])?.focus({ preventScroll: true });
+  // only the list scrolls to the focused option, the page under it stays put
+  const reveal = (item: HTMLElement | undefined) => {
+    if (!item) return;
+    item.focus({ preventScroll: true });
+    const list = node.getBoundingClientRect();
+    const box = item.getBoundingClientRect();
+    if (box.top < list.top) node.scrollTop -= list.top - box.top;
+    else if (box.bottom > list.bottom) node.scrollTop += box.bottom - list.bottom;
+  };
+  reveal(node.querySelector<HTMLElement>('[aria-selected="true"]') ?? items()[0]);
   const onKey = (e: KeyboardEvent) => {
     const list = items();
     const index = list.indexOf(document.activeElement as HTMLElement);
     const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
     if (step) {
       e.preventDefault();
-      list[(index + step + list.length) % list.length]?.focus({ preventScroll: true });
+      reveal(list[(index + step + list.length) % list.length]);
     } else if (e.key === "Home" || e.key === "End") {
       e.preventDefault();
-      list[e.key === "Home" ? 0 : list.length - 1]?.focus({ preventScroll: true });
+      reveal(list[e.key === "Home" ? 0 : list.length - 1]);
     } else if (e.key === "Escape" || e.key === "Tab") {
       e.preventDefault();
       options.close();

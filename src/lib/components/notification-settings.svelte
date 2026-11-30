@@ -18,6 +18,8 @@
     const key = session.sessionKey;
     settings = null;
     failed = false;
+    busy = false;
+    error = null;
     if (!key) return;
     fetchSettings(fetch, key).then((loaded) => {
       if (key !== session.sessionKey) return;
@@ -36,6 +38,8 @@
     busy = true;
     error = null;
     const res = await updateSettings(key, { notifications: settings });
+    // another account came in meanwhile, its settings aren't this save's to roll back
+    if (key !== session.sessionKey) return;
     busy = false;
     if (!res.ok) {
       settings = before;

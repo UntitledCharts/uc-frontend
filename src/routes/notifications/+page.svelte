@@ -69,18 +69,21 @@
     const shown = filter;
     const size = Number(perPage);
     const sig = filterSig();
+    const sessionKey = key();
+    // a load that outlived its account or filter marks nothing read and fills nothing, the newer one does
+    const stale = () => filterSig() !== sig || key() !== sessionKey;
     if (!shown.unread) {
-      const result = await fetchNotifications(fetch, key(), index, size, shown);
-      if (result && (await markNotificationsRead(key(), shown)).ok) await session.refreshUnread();
+      const result = await fetchNotifications(fetch, sessionKey, index, size, shown);
+      if (stale()) return null;
+      if (result && (await markNotificationsRead(sessionKey, shown)).ok) await session.refreshUnread();
       return result;
     }
     let rows = unreadRows;
     if (!rows) {
-      rows = await fetchUnreadNotifications(fetch, key(), shown);
-      if (!rows) return null;
-      // a request started under another filter or account doesn't fill the cache
-      if (filterSig() === sig) unreadRows = rows;
-      if ((await markNotificationsRead(key(), shown)).ok) await session.refreshUnread();
+      rows = await fetchUnreadNotifications(fetch, sessionKey, shown);
+      if (!rows || stale()) return null;
+      unreadRows = rows;
+      if ((await markNotificationsRead(sessionKey, shown)).ok) await session.refreshUnread();
     }
     return { data: rows.slice(index * size, (index + 1) * size), pageCount: Math.max(1, Math.ceil(rows.length / size)) };
   });

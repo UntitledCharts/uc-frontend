@@ -85,8 +85,18 @@
     message = null;
     const grant = draft.filter((p) => !saved.includes(p));
     // revokes go first: the api refuses one that a grant already held includes, so after the grants a
-    // deselected permission a staged role includes couldn't go
-    const revoke = saved.filter((p) => !draft.includes(p));
+    // deselected permission a staged role includes couldn't go. One a role kept from before still
+    // includes stays, and shows as included
+    const keptIncludes = (permission: string) =>
+      catalog.some(
+        (p) =>
+          p.includes.length &&
+          p.permission !== permission &&
+          saved.includes(p.permission) &&
+          draft.includes(p.permission) &&
+          expand(p.permission).has(permission),
+      );
+    const revoke = saved.filter((p) => !draft.includes(p) && !keptIncludes(p));
     try {
       for (const [permission, granted] of [...revoke.map((p) => [p, false] as const), ...grant.map((p) => [p, true] as const)]) {
         const res = await setPermission(key(), id, permission, granted);

@@ -20,7 +20,9 @@ export function safePath(raw: string | null | undefined, fallback: string): stri
   if (!raw?.startsWith("/")) return fallback;
   try {
     const url = new URL(raw, SITE);
-    return url.origin === SITE ? `${url.pathname}${url.search}${url.hash}` : fallback;
+    // a path starting // is another host again when it's used
+    if (url.origin !== SITE || url.pathname.startsWith("//")) return fallback;
+    return `${url.pathname}${url.search}${url.hash}`;
   } catch {
     return fallback;
   }

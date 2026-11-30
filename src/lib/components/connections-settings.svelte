@@ -34,10 +34,16 @@
     failed = !list;
   }
 
+  // the session key isn't reactive, the account is, and another account starts from nothing
+  const accountId = $derived(session.user?.sonolus_id ?? null);
   $effect(() => {
+    void accountId;
     const key = session.sessionKey;
     if (!enabled.length || !key || key === loadedKey) return;
     loadedKey = key;
+    linked = null;
+    failed = false;
+    error = null;
     load(key);
   });
 

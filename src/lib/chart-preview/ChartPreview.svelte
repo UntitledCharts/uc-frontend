@@ -40,6 +40,8 @@
   let reportedPlaying = false;
   let readyOnce = false;
   let rebuildTimer: ReturnType<typeof setTimeout> | undefined;
+  // whether a rebuild that disposed the player was going to play, a newer one taking over keeps it
+  let pendingResume: boolean | undefined;
 
   const bytes = async (url: string) => {
     const response = await fetch(url);
@@ -153,7 +155,8 @@
       if (current !== generation) return;
       // the old player kept going while the files loaded
       const position = player?.currentTime ?? at;
-      const resumePlayback = player ? !player.paused : resume;
+      const resumePlayback = player ? !player.paused : (pendingResume ?? resume);
+      pendingResume = resumePlayback;
       player?.dispose();
       player = undefined;
       status = "loading";
@@ -173,6 +176,7 @@
         return;
       }
       player = next;
+      pendingResume = undefined;
       attach(next);
       next.muted = muted;
       duration = next.duration;
@@ -184,7 +188,9 @@
       }
       if (resumePlayback ?? untrack(() => playing)) await next.play();
     } catch (error) {
-      if (current === generation) fail(error);
+      if (current !== generation) return;
+      pendingResume = undefined;
+      fail(error);
     }
   };
 
