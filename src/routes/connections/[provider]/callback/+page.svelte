@@ -45,6 +45,8 @@
       const res = await finishSignIn(data.provider, data.code, data.state);
       if (!res.ok) return connectionFailure(res, data.provider);
       await session.signIn(res.value.session, Date.parse(res.value.expires_at));
+      // the session is stored, but without the account loaded the next page would show signed out
+      if (!session.isLoggedIn) return t("generic.error");
     }
     goto(found.next, { replaceState: true });
     return null;

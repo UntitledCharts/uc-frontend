@@ -189,15 +189,19 @@ class SessionState {
     this.unreadCritical = critical;
   };
 
-  // notifications come in while the site is open, so the counts are asked for again now and then
+  // notifications come in while the site is open, so the counts are asked for again now and then; only
+  // the newest request's answer counts, an older one arriving late would bring back read ones
+  private unreadRequest = 0;
   refreshUnread = async () => {
     const key = this.sessionKey;
     if (!key) return;
+    const mine = ++this.unreadRequest;
+    const current = () => key === this.sessionKey && mine === this.unreadRequest;
     try {
       const res = await fetch(`${API_URL}/v1/me`, { headers: bearer(key) });
-      if (!res.ok || key !== this.sessionKey) return;
+      if (!res.ok || !current()) return;
       const me = (await res.json()) as { unread_notifications?: number; unread_critical_notifications?: number };
-      if (key !== this.sessionKey) return;
+      if (!current()) return;
       this.setUnread(me.unread_notifications ?? 0, me.unread_critical_notifications ?? 0);
     } catch {
     }
