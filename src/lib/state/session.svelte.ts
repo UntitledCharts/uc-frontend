@@ -196,6 +196,7 @@ class SessionState {
       const res = await fetch(`${API_URL}/v1/me`, { headers: bearer(key) });
       if (!res.ok || key !== this.sessionKey) return;
       const me = (await res.json()) as { unread_notifications?: number; unread_critical_notifications?: number };
+      if (key !== this.sessionKey) return;
       this.setUnread(me.unread_notifications ?? 0, me.unread_critical_notifications ?? 0);
     } catch {
     }

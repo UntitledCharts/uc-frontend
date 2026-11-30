@@ -50,6 +50,10 @@
     return list;
   });
   let picked = $state<Tab | null>((page.url.searchParams.get("tab") as Tab | null) ?? null);
+  // a link to the settings page reuses this one, so the tab follows the url too
+  $effect.pre(() => {
+    picked = (page.url.searchParams.get("tab") as Tab | null) ?? null;
+  });
   const tab = $derived<Tab>(tabs.find((item) => item.value === picked)?.value ?? tabs[0].value);
   function openTab(value: Tab) {
     picked = value;

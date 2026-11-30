@@ -26,9 +26,11 @@
     if (busy) return;
     busy = true;
     error = null;
-    onstart?.();
     const failure = await startConnection({ provider, mode: "sign_in", next }, null);
-    if (!failure) return;
+    if (!failure) {
+      onstart?.();
+      return;
+    }
     busy = false;
     error = connectionFailure(failure, provider);
   }

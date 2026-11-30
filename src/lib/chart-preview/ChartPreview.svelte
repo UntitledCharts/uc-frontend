@@ -151,6 +151,9 @@
     try {
       const [{ wasm, create, worker }, chart, engine] = await loading;
       if (current !== generation) return;
+      // the old player kept going while the files loaded
+      const position = player?.currentTime ?? at;
+      const resumePlayback = player ? !player.paused : resume;
       player?.dispose();
       player = undefined;
       status = "loading";
@@ -173,13 +176,13 @@
       attach(next);
       next.muted = muted;
       duration = next.duration;
-      if (at > 0) next.seek(at);
+      if (position > 0) next.seek(position);
       status = "ready";
       if (!readyOnce) {
         readyOnce = true;
         onReady?.();
       }
-      if (resume ?? untrack(() => playing)) await next.play();
+      if (resumePlayback ?? untrack(() => playing)) await next.play();
     } catch (error) {
       if (current === generation) fail(error);
     }

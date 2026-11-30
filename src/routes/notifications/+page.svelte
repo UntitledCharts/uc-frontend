@@ -37,7 +37,8 @@
   const PER_PAGE = ["10", "20", "50", "100"] as const;
   type PerPage = (typeof PER_PAGE)[number];
   const perPageOptions = PER_PAGE.map((value) => ({ value, label: value }));
-  let perPage = $state<PerPage>("50");
+  const START_PER_PAGE: PerPage = "50";
+  let perPage = $state<PerPage>(START_PER_PAGE);
   const key = () => session.sessionKey ?? "";
 
   const KIND_TABS: { kind: NotificationKind | null; key: string }[] = [
@@ -62,33 +63,39 @@
 
   // marking them read would empty later pages of an unread list, so that one loads whole and pages here
   let unreadRows: UserNotification[] | null = null;
+  // which account and filter the rows belong to, the page size only repaginates them
+  const filterSig = () => `${session.user?.sonolus_id ?? ""}:${filter.kind}:${filter.severity}:${filter.unread}`;
   const list = new PagedList<UserNotification>(async (index) => {
     const shown = filter;
     const size = Number(perPage);
+    const sig = filterSig();
     if (!shown.unread) {
       const result = await fetchNotifications(fetch, key(), index, size, shown);
       if (result && (await markNotificationsRead(key(), shown)).ok) await session.refreshUnread();
       return result;
     }
-    if (!unreadRows) {
-      const rows = await fetchUnreadNotifications(fetch, key(), shown);
+    let rows = unreadRows;
+    if (!rows) {
+      rows = await fetchUnreadNotifications(fetch, key(), shown);
       if (!rows) return null;
-      unreadRows = rows;
+      // a request started under another filter or account doesn't fill the cache
+      if (filterSig() === sig) unreadRows = rows;
       if ((await markNotificationsRead(key(), shown)).ok) await session.refreshUnread();
     }
-    return { data: unreadRows.slice(index * size, (index + 1) * size), pageCount: Math.max(1, Math.ceil(unreadRows.length / size)) };
+    return { data: rows.slice(index * size, (index + 1) * size), pageCount: Math.max(1, Math.ceil(rows.length / size)) };
   });
 
-  const listSig = () => `${perPage}:${filter.kind}:${filter.severity}:${filter.unread}`;
-  let listFor = listSig();
+  let filterFor = filterSig();
+  let sizeFor: PerPage = START_PER_PAGE;
   $effect.pre(() => {
-    const sig = listSig();
-    if (sig === listFor) return;
-    listFor = sig;
+    const sig = filterSig();
+    if (sig === filterFor && perPage === sizeFor) return;
     // another filter's rows would show until the new ones come in
+    if (sig !== filterFor) unreadRows = null;
+    filterFor = sig;
+    sizeFor = perPage;
     list.items = [];
     list.page = 1;
-    unreadRows = null;
   });
   // the page can open before the stored session has loaded
   $effect(() => {
@@ -112,6 +119,8 @@
     if (!res.ok) return t("generic.error");
     list.items = list.items.filter((other) => other.id !== item.id);
     unreadRows = unreadRows?.filter((other) => other.id !== item.id) ?? null;
+    // the last one on a later page goes back a page instead of showing nothing
+    if (!list.items.length && list.page > 1) list.page -= 1;
     return null;
   }
 </script>

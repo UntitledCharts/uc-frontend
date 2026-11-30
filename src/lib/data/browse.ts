@@ -191,14 +191,14 @@ export function filtersFromQuery(p: URLSearchParams): Filters {
     f.searchType = f.sortBy === "published_at" && f.sortOrder === "desc" ? "newest" : "quick";
   }
   f.rated = ratedFromParam(p.get("rated"));
-  // links from before Rated Charts filtered advanced search with the staff picks chip
-  if (f.searchType === "advanced" && f.staffPick && !p.has("rated")) f.rated = ratedFromParam("staff_pick,spotlight");
   f.keywords = p.get("q") ?? "";
   const handle = p.get("sonolus_handle_is");
   if (handle) {
     f.authorHandle = handle;
     f.searchType = "advanced";
   }
+  // links from before Rated Charts filtered advanced search with the staff picks chip
+  if (f.searchType === "advanced" && f.staffPick && !p.has("rated")) f.rated = ratedFromParam("staff_pick,spotlight");
   return f;
 }
 

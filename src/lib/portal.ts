@@ -9,7 +9,8 @@ export function portal(node: HTMLElement) {
   };
 }
 
-export type Anchor = { top: number; left: number; width: number; up: boolean };
+// maxHeight is what the list may grow to on its side, less than asked for on a short screen
+export type Anchor = { top: number; left: number; width: number; up: boolean; maxHeight: number };
 
 // where a list opened from `trigger` goes: under it, or above it when it would run off the bottom
 // (or above first when `preferUp` and it fits), at least `minWidth` wide and kept inside the screen
@@ -19,7 +20,37 @@ export function anchorTo(trigger: HTMLElement, minWidth: number, maxHeight: numb
   const below = window.innerHeight - r.bottom;
   const up = preferUp ? r.top >= maxHeight || r.top > below : below < maxHeight + 8 && r.top > below;
   const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
-  return { top: up ? r.top - 4 : r.bottom + 4, left, width, up };
+  const room = Math.max(0, (up ? r.top : below) - 12);
+  return { top: up ? r.top - 4 : r.bottom + 4, left, width, up, maxHeight: Math.min(maxHeight, room) };
+}
+
+// a list moved to the end of <body> is out of the tab order: focus goes into it as it opens, the arrows
+// move it, and Escape or Tab close the list and hand focus back to the trigger
+export function menuFocus(node: HTMLElement, options: { trigger: () => HTMLElement | undefined; close: () => void }) {
+  const items = () => [...node.querySelectorAll<HTMLElement>('[role="option"]')];
+  (node.querySelector<HTMLElement>('[aria-selected="true"]') ?? items()[0])?.focus({ preventScroll: true });
+  const onKey = (e: KeyboardEvent) => {
+    const list = items();
+    const index = list.indexOf(document.activeElement as HTMLElement);
+    const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    if (step) {
+      e.preventDefault();
+      list[(index + step + list.length) % list.length]?.focus({ preventScroll: true });
+    } else if (e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      list[e.key === "Home" ? 0 : list.length - 1]?.focus({ preventScroll: true });
+    } else if (e.key === "Escape" || e.key === "Tab") {
+      e.preventDefault();
+      options.close();
+      options.trigger()?.focus();
+    }
+  };
+  node.addEventListener("keydown", onKey);
+  return {
+    destroy() {
+      node.removeEventListener("keydown", onKey);
+    },
+  };
 }
 
 // keeps the page from scrolling under a floating list: the wheel only scrolls something inside it that

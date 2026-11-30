@@ -1,6 +1,6 @@
 <script lang="ts" generics="T extends string">
   import { cn } from "$lib/utils.js";
-  import { anchorTo, dismissible, holdScroll, portal, type Anchor } from "$lib/portal.js";
+  import { anchorTo, dismissible, holdScroll, menuFocus, portal, type Anchor } from "$lib/portal.js";
   import { RiArrowDownSLine, RiCheckLine } from "$lib/icons.js";
 
   type Option = { value: T; label: string };
@@ -26,13 +26,14 @@
   let root = $state<HTMLDetailsElement>();
   let summary = $state<HTMLElement>();
   let list = $state<HTMLUListElement>();
-  let pos = $state<Anchor>({ top: 0, left: 0, width: 0, up: false });
+  let pos = $state<Anchor>({ top: 0, left: 0, width: 0, up: false, maxHeight: 256 });
 
   const selectedLabel = $derived(options.find((o) => o.value === value)?.label ?? "");
 
   function choose(v: T) {
     value = v;
     open = false;
+    summary?.focus();
   }
 
   // the list floats on the page so a card with hidden overflow can't cut it off
@@ -72,13 +73,15 @@
       bind:this={list}
       use:portal
       use:holdScroll
+      use:menuFocus={{ trigger: () => summary, close: () => (open = false) }}
       role="listbox"
+      tabindex="-1"
       aria-label={ariaLabel}
       class={cn(
         "bg-popover/80 menu ring-foreground/10 fixed z-[80] max-h-64 flex-nowrap overflow-y-auto rounded-lg p-1 shadow-md ring-1 backdrop-blur-2xl backdrop-saturate-150",
         pos.up && "-translate-y-full",
       )}
-      style={`top:${pos.top}px;left:${pos.left}px;width:${pos.width}px`}
+      style={`top:${pos.top}px;left:${pos.left}px;width:${pos.width}px;max-height:${pos.maxHeight}px`}
     >
       {#each options as o (o.value)}
         {@const active = o.value === value}

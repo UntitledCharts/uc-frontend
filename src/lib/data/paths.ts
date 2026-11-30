@@ -13,9 +13,18 @@ export const staffChartPath = (chartId: string) => `/staff/charts/${chartId}`;
 
 export const staffUserPath = (account: string | number) => `/staff/users/${encodeURIComponent(String(account))}`;
 
-// a path on this site to go to next, anything else could leave it
-export const safePath = (raw: string | null | undefined, fallback: string): string =>
-  raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : fallback;
+const SITE = "https://site.invalid";
+
+// a path on this site to go to next, anything else could leave it; browsers read /\host as //host
+export function safePath(raw: string | null | undefined, fallback: string): string {
+  if (!raw?.startsWith("/")) return fallback;
+  try {
+    const url = new URL(raw, SITE);
+    return url.origin === SITE ? `${url.pathname}${url.search}${url.hash}` : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 // the handle or account id in a pasted handle, id or profile link, null without one
 export function accountRefIn(text: string): string | null {

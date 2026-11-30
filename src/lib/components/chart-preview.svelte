@@ -146,7 +146,7 @@
   });
 
   function retry() {
-    if (resourcesFailed) void loadResources();
+    if (resourcesMissing) void loadResources();
     playing = false;
     status = "idle";
     attempt += 1;
@@ -439,13 +439,25 @@
     <div class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/70 px-6 text-center text-white">
       <RiErrorWarningLine class="block size-8 text-rose-300" />
       <p class="text-sm">{t("preview.loadFailed")}</p>
-      <button
-        type="button"
-        onclick={retry}
-        class="rounded-lg bg-white/15 px-4 py-2 text-sm font-semibold ring-1 ring-white/20 hover:bg-white/25"
-      >
-        {t("generic.tryAgain")}
-      </button>
+      <div class="flex flex-wrap justify-center gap-2">
+        <button
+          type="button"
+          onclick={retry}
+          class="rounded-lg bg-white/15 px-4 py-2 text-sm font-semibold ring-1 ring-white/20 hover:bg-white/25"
+        >
+          {t("generic.tryAgain")}
+        </button>
+        <!-- a saved pick that stopped working can be changed from here -->
+        {#if resourceList && selection}
+          <button
+            type="button"
+            onclick={() => (resourcesOpen = true)}
+            class="rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold ring-1 ring-white/20 hover:bg-white/20"
+          >
+            {t("preview.resources")}
+          </button>
+        {/if}
+      </div>
     </div>
   {:else}
     {#if !settingsOpen}

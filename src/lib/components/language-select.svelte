@@ -1,6 +1,6 @@
 <script lang="ts">
   import { cn } from "$lib/utils.js";
-  import { anchorTo, dismissible, holdScroll, portal, type Anchor } from "$lib/portal.js";
+  import { anchorTo, dismissible, holdScroll, menuFocus, portal, type Anchor } from "$lib/portal.js";
   import { RiArrowDownSLine, RiCheckLine, RiTranslate2 } from "$lib/icons.js";
   import { LANGUAGES, i18n, setLanguage, t } from "$lib/i18n.svelte.js";
 
@@ -10,12 +10,13 @@
   let root = $state<HTMLDetailsElement>();
   let summary = $state<HTMLElement>();
   let list = $state<HTMLUListElement>();
-  let pos = $state<Anchor>({ top: 0, left: 0, width: 0, up: false });
+  let pos = $state<Anchor>({ top: 0, left: 0, width: 0, up: false, maxHeight: 288 });
   const entries = Object.entries(LANGUAGES);
   const current = $derived(LANGUAGES[i18n.lang]);
 
   async function choose(code: string) {
     open = false;
+    summary?.focus();
     await setLanguage(code);
   }
 
@@ -47,13 +48,15 @@
       bind:this={list}
       use:portal
       use:holdScroll
+      use:menuFocus={{ trigger: () => summary, close: () => (open = false) }}
       role="listbox"
+      tabindex="-1"
       aria-label={t("generic.language")}
       class={cn(
         "bg-popover/90 menu ring-foreground/10 fixed z-[80] max-h-72 flex-nowrap overflow-y-auto rounded-xl p-1 shadow-lg ring-1 backdrop-blur-2xl backdrop-saturate-150",
         pos.up && "-translate-y-full",
       )}
-      style={`top:${pos.top}px;left:${pos.left}px;width:${pos.width}px`}
+      style={`top:${pos.top}px;left:${pos.left}px;width:${pos.width}px;max-height:${pos.maxHeight}px`}
     >
       {#each entries as [code, lang] (code)}
         {@const active = code === i18n.lang}

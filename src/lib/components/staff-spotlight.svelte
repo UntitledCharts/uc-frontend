@@ -37,10 +37,12 @@
   const canNominate = $derived(!mine && !chart.deleted_at && (lit || chart.status === "PUBLIC"));
   const canForce = $derived(!lit && !chart.deleted_at && session.can("chart.force_spotlight"));
 
+  let latestLoad = 0;
   async function load(id: string) {
+    const request = ++latestLoad;
     loading = true;
     const result = await fetchChartSpotlight(fetch, id, session.sessionKey ?? "");
-    if (id !== chart.id) return;
+    if (request !== latestLoad || id !== chart.id) return;
     spotlight = result;
     failed = !result;
     loading = false;

@@ -12,10 +12,15 @@
   let busy = $state(false);
   let error = $state<string | null>(null);
 
+  const accountId = $derived(session.user?.sonolus_id ?? null);
   $effect(() => {
+    void accountId;
     const key = session.sessionKey;
+    settings = null;
+    failed = false;
     if (!key) return;
     fetchSettings(fetch, key).then((loaded) => {
+      if (key !== session.sessionKey) return;
       settings = loaded?.notifications ?? null;
       failed = !loaded;
     });

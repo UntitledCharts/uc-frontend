@@ -87,7 +87,10 @@
 {#if session.loading}
   <div class="bg-muted size-8 animate-pulse rounded-full md:size-9"></div>
 {:else if session.isLoggedIn && user}
-  <NotificationBell />
+  <!-- another account gets its own bell, not the last one's list -->
+  {#key user.sonolus_id}
+    <NotificationBell />
+  {/key}
   <details bind:this={root} bind:open class="dropdown dropdown-end hidden md:block">
     <summary
       aria-label={t("nav.profileMenu")}

@@ -90,12 +90,17 @@
     busy = true;
     message = null;
     let res: Result = { ok: true };
-    if (Object.keys(changes).length) res = await editResource(key, current.kind, current.name, changes);
+    let textsSaved = false;
+    if (Object.keys(changes).length) {
+      res = await editResource(key, current.kind, current.name, changes);
+      textsSaved = res.ok;
+    }
     if (res.ok && picked.length) res = await replaceResourceFiles(key, current.kind, current.name, picked);
-    // texts may have saved before the files failed, so the form starts again from what's stored
+    // saved texts start again from what's stored, texts that failed stay to be fixed
     const fresh = await fetchResource(fetch, current.kind, current.name);
     busy = false;
-    if (fresh) use(fresh, !res.ok);
+    if (fresh && (res.ok || textsSaved)) use(fresh, !res.ok);
+    else if (fresh) resource = fresh;
     message = res.ok ? { ok: true, text: t("generic.saved") } : { ok: false, text: resourceFailure(res, current.kind) };
   }
 
@@ -123,45 +128,48 @@
   {:else}
     {@const current = resource}
     <form onsubmit={save} class="space-y-4">
-      <StaffSection title={current.title} icon={RiStackLine} hint={`${t(RESOURCE_KIND_LABELS[current.kind])} · ${current.name}`}>
-        <div class="grid gap-4 sm:grid-cols-2">
-          {#each TEXT_FIELDS as field (field)}
-            <label class={cn("space-y-1.5", field === "description" && "sm:col-span-2")}>
-              <span class="flex items-baseline justify-between gap-2">
-                <span class="text-sm font-medium">{t(`generic.${field}`)}</span>
-                <CharCount value={values[field]} max={maxLengths[field]} />
-              </span>
-              {#if field === "description"}
-                <textarea
-                  bind:value={values[field]}
-                  maxlength={maxLengths[field]}
-                  rows="4"
-                  class="bg-background focus-visible:ring-ring/50 w-full rounded-xl border px-3 py-2 text-sm outline-none focus-visible:ring-2"
-                ></textarea>
-              {:else}
-                <input type="text" bind:value={values[field]} required={field === "title"} maxlength={maxLengths[field]} class={inputClass} />
-              {/if}
-            </label>
-          {/each}
-        </div>
-      </StaffSection>
+      <!-- nothing changes under a save that's still going -->
+      <fieldset disabled={busy} class="min-w-0 space-y-4">
+        <StaffSection title={current.title} icon={RiStackLine} hint={`${t(RESOURCE_KIND_LABELS[current.kind])} · ${current.name}`}>
+          <div class="grid gap-4 sm:grid-cols-2">
+            {#each TEXT_FIELDS as field (field)}
+              <label class={cn("space-y-1.5", field === "description" && "sm:col-span-2")}>
+                <span class="flex items-baseline justify-between gap-2">
+                  <span class="text-sm font-medium">{t(`generic.${field}`)}</span>
+                  <CharCount value={values[field]} max={maxLengths[field]} />
+                </span>
+                {#if field === "description"}
+                  <textarea
+                    bind:value={values[field]}
+                    maxlength={maxLengths[field]}
+                    rows="4"
+                    class="bg-background focus-visible:ring-ring/50 w-full rounded-xl border px-3 py-2 text-sm outline-none focus-visible:ring-2"
+                  ></textarea>
+                {:else}
+                  <input type="text" bind:value={values[field]} required={field === "title"} maxlength={maxLengths[field]} class={inputClass} />
+                {/if}
+              </label>
+            {/each}
+          </div>
+        </StaffSection>
 
-      <StaffSection title={t("generic.files")}>
-        <div class="grid gap-4 sm:grid-cols-2">
-          {#each RESOURCE_SLOTS[current.kind] as slot (slot.name)}
-            {@const stored = current.files[slot.name]}
-            <FileSlot
-              kind={slot.kind}
-              label={t(`resources.slots.${slot.name}`)}
-              limit={limits.files.resource}
-              bind:file={files[slot.name]}
-              stored={stored ? { src: slot.kind === "resourceImage" ? stored : null, label: t("resources.currentFile") } : null}
-              emptyLabel={t("resources.noFile")}
-              optional={slot.optional}
-            />
-          {/each}
-        </div>
-      </StaffSection>
+        <StaffSection title={t("generic.files")}>
+          <div class="grid gap-4 sm:grid-cols-2">
+            {#each RESOURCE_SLOTS[current.kind] as slot (slot.name)}
+              {@const stored = current.files[slot.name]}
+              <FileSlot
+                kind={slot.kind}
+                label={t(`resources.slots.${slot.name}`)}
+                limit={limits.files.resource}
+                bind:file={files[slot.name]}
+                stored={stored ? { src: slot.kind === "resourceImage" ? stored : null, label: t("resources.currentFile") } : null}
+                emptyLabel={t("resources.noFile")}
+                optional={slot.optional}
+              />
+            {/each}
+          </div>
+        </StaffSection>
+      </fieldset>
 
       <div class="flex flex-wrap items-center justify-end gap-3">
         {#if message}

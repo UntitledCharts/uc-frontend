@@ -21,15 +21,17 @@
   const enabled = $derived((page.data.providers ?? []) as Provider[]);
 
   let linked = $state<ConnectionInfo[] | null>(null);
+  let failed = $state(false);
   let error = $state<string | null>(null);
   let busy = $state<Provider | null>(null);
   let loadedKey = "";
 
   async function load(key: string) {
+    failed = false;
     const list = await fetchConnections(fetch, key);
     if (key !== session.sessionKey) return;
-    linked = list ?? [];
-    error = list ? null : t("generic.error");
+    linked = list;
+    failed = !list;
   }
 
   $effect(() => {
@@ -73,7 +75,14 @@
       <p class="rounded-xl border border-rose-400/40 bg-rose-400/10 px-4 py-2.5 text-sm text-rose-600 dark:text-rose-300">{error}</p>
     {/if}
 
-    {#if linked === null}
+    {#if linked === null && failed}
+      <div class="text-muted-foreground flex flex-col items-center gap-3 py-6 text-center text-sm">
+        <p>{t("generic.error")}</p>
+        <Button type="button" size="sm" variant="outline" class="rounded-full" onclick={() => session.sessionKey && load(session.sessionKey)}>
+          {t("generic.tryAgain")}
+        </Button>
+      </div>
+    {:else if linked === null}
       <div class="grid place-items-center py-6">
         <span class="loading loading-spinner loading-md text-primary"></span>
       </div>

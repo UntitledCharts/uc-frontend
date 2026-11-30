@@ -22,7 +22,7 @@
   let root = $state<HTMLDetailsElement>();
   let summary = $state<HTMLElement>();
   let list = $state<HTMLUListElement>();
-  let pos = $state<Anchor>({ top: 0, left: 0, width: 0, up: false });
+  let pos = $state<Anchor>({ top: 0, left: 0, width: 0, up: false, maxHeight: 288 });
   const inactive = $derived(disabled || !options.length);
 
   function pick(tag: string) {
@@ -65,7 +65,7 @@
         "bg-popover/80 menu ring-foreground/10 fixed z-[80] max-h-72 flex-nowrap overflow-y-auto rounded-lg p-1 shadow-md ring-1 backdrop-blur-2xl backdrop-saturate-150",
         pos.up && "-translate-y-full",
       )}
-      style={`top:${pos.top}px;left:${pos.left}px;width:${pos.width}px`}
+      style={`top:${pos.top}px;left:${pos.left}px;width:${pos.width}px;max-height:${pos.maxHeight}px`}
     >
       {#each options as option (option.tag)}
         {@const description = tagDescription(option.tag)}

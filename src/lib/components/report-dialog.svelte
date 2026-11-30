@@ -40,9 +40,11 @@
     reasons = list ? list[kind] : null;
   }
 
-  // every opening starts a fresh form
+  // every opening starts a fresh form, and ignores what an earlier opening's submission returns
+  let opening = 0;
   $effect(() => {
     if (!open || !subject) return;
+    opening++;
     const kind = subject.kind;
     reason = "";
     explanation = "";
@@ -63,7 +65,9 @@
     }
     busy = true;
     error = null;
+    const mine = opening;
     const res = await sendReport(key, subject, replay ? null : reason, text || null);
+    if (mine !== opening) return;
     busy = false;
     if (res.ok) sent = true;
     else error = reportFailure(res);

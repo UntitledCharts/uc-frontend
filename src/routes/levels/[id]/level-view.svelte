@@ -99,7 +99,7 @@
     const id = chart.id;
     viewerOwns = null;
     if (!key || !me) return;
-    if (me === chart.author || data.viewerOwns !== null) {
+    if (me === chart.author || (data.viewerOwns !== null && data.viewerKey === key)) {
       viewerOwns = me === chart.author || !!data.viewerOwns;
       return;
     }
