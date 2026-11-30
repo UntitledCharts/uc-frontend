@@ -387,6 +387,8 @@ export async function fetchRevisions(fetchFn: Fetch, id: string, sessionKey: str
     visibility_changes: rawList(r.visibility_changes)
       .map(mapVisibilityChange)
       .filter((c): c is ChartVisibilityChange => c !== null),
+    requested_by: r.requested_by ? mapSummary(r.requested_by as Raw) : null,
+    requested_by_admin_key: !!r.requested_by_admin_key,
   }));
 }
 

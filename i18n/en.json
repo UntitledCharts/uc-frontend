@@ -160,6 +160,8 @@
     "current": "Current",
     "changed": "Changed",
     "firstUpload": "First upload",
+    "markedNeedsReview": "Marked as needs review by {1}",
+    "markNeedsReview": "Mark as needs review",
     "noReviews": "No reviews yet.",
     "history": "History",
     "review": "Review",
@@ -254,7 +256,8 @@
       "spotlight_removal_withdraw": "Withdrew spotlight removal nomination",
       "resource_edit": "Edited resource details",
       "resource_files": "Replaced resource files",
-      "resource_delete": "Deleted resource"
+      "resource_delete": "Deleted resource",
+      "review_request": "Marked as needs review"
     },
     "targets": {
       "chart": "Chart",
@@ -308,6 +311,7 @@
     "nominate": "Nominate",
     "nominateRemoval": "Nominate Removal",
     "forceSpotlight": "Force Spotlight",
+    "forceRemoveSpotlight": "Force remove Spotlight",
     "withdraw": "Withdraw",
     "inSpotlight": "Spotlight Chart",
     "alreadySpotlight": "This chart is already a spotlight chart.",
@@ -727,7 +731,7 @@
     "minSongLength": "No songs under {1} seconds",
     "publicTitle": "Public Chart Rules",
     "publicHint": "Public charts are shown to other users. There are additional rules you must follow.",
-    "noJokeCharts": "No impossible joke charts",
+    "noJokeCharts": "No impossible joke charts, unless it is a proper showcase chart",
     "noWip": "No incomplete, WIP, or test charts",
     "previewRequired": "Public charts need a music preview. We recommend 30 seconds with the last 2 seconds \"fading out\".",
     "fileSizeLimits": "File Size Limits",
@@ -968,7 +972,7 @@
   "visibility": {
     "checklistTitle": "Before you publish",
     "confirmNotWip": "I confirm this chart is not incomplete, a work in progress chart, or a test chart",
-    "confirmNotJoke": "I confirm this is not an impossible or joke chart",
+    "confirmNotJoke": "I confirm this is not an impossible or joke chart, unless it is a proper showcase chart",
     "confirmNotOfficial": "I confirm this is not an official chart from any rhythm game, unless specifically allowed by the game developers",
     "confirmJacket": "I confirm the jacket I upload is the official jacket for the song (if the song has one)",
     "confirmTitle": "I confirm the song title I'm using is the official title for the song",

@@ -28,7 +28,6 @@
     loginPath,
     type Provider,
   } from "$lib/data/index.js";
-  import { DEFAULT_LIMITS, fetchLimits } from "$lib/data/limits.js";
   import { formatBytes, formFailure } from "$lib/data/uploads.js";
   import { cn } from "$lib/utils.js";
   import { setMode, userPrefersMode } from "mode-watcher";
@@ -117,10 +116,7 @@
   let cropImage = $state<string | null>(null);
   let cropError = $state<string | null>(null);
 
-  let limits = $state(DEFAULT_LIMITS);
-  onMount(() => {
-    fetchLimits().then((l) => (limits = l));
-  });
+  const limits = $derived(page.data.limits);
   const cropLimit = $derived(cropType === "pfp" ? limits.files.avatar : limits.files.banner);
 
   let saving = $state(false);

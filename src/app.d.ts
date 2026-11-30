@@ -1,3 +1,5 @@
+import type { Limits } from "$lib/data/limits.js";
+
 declare global {
 	namespace App {
 		interface Error {
@@ -8,6 +10,10 @@ declare global {
 		interface Locals {
 			lang: string;
 			discord: boolean;
+		}
+		// the root layout always loads them, a page can't render without
+		interface PageData {
+			limits: Limits;
 		}
 	}
 	interface Window {

@@ -7,7 +7,6 @@
   import StaffSection from "$lib/components/staff-section.svelte";
   import { page } from "$app/state";
   import { session } from "$lib/state/session.svelte";
-  import { DEFAULT_LIMITS, fetchLimits } from "$lib/data/limits.js";
   import { cn } from "$lib/utils.js";
   import {
     editResource,
@@ -34,10 +33,7 @@
   const name = $derived(page.params.name ?? "");
   const backHref = $derived(kind === RESOURCE_KINDS[0] ? "/staff/resources" : `/staff/resources?tab=${kind}`);
 
-  let limits = $state(DEFAULT_LIMITS);
-  $effect(() => {
-    fetchLimits(fetch).then((found) => (limits = found));
-  });
+  const limits = $derived(page.data.limits);
   const maxLengths = $derived<Record<TextField, number>>({
     title: limits.text.resource_title,
     subtitle: limits.text.resource_subtitle,

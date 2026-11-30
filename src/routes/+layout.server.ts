@@ -1,4 +1,6 @@
+import { error } from "@sveltejs/kit";
 import { API_URL } from "$lib/config.js";
+import { readLimits, type Limits } from "$lib/data/limits.js";
 import { mapOfficialTags, mapProviders } from "$lib/data/api.js";
 import type { OfficialTag, Provider } from "$lib/data/types.js";
 import type { LayoutServerLoad } from "./$types";
@@ -34,8 +36,23 @@ const defaultBanner = cached<string | null>(
 const officialTags = cached<OfficialTag[]>("/v1/tags", (body) => mapOfficialTags(body) ?? undefined, []);
 // the providers people can log in with and link, none means the buttons stay hidden
 const providers = cached<Provider[]>("/v1/sessions/providers", mapProviders, []);
+// the forms' limits have no stand-in: until the API has answered once, every page is a 500
+const limits = cached<Limits | undefined>("/v1/limits", readLimits, undefined);
 
 export const load: LayoutServerLoad = async ({ locals, fetch }) => {
-  const [banner, tags, loginProviders] = await Promise.all([defaultBanner(fetch), officialTags(fetch), providers(fetch)]);
-  return { lang: locals.lang, discord: locals.discord, defaultBanner: banner, officialTags: tags, providers: loginProviders };
+  const [banner, tags, loginProviders, siteLimits] = await Promise.all([
+    defaultBanner(fetch),
+    officialTags(fetch),
+    providers(fetch),
+    limits(fetch),
+  ]);
+  if (!siteLimits) error(500, { message: "Internal Error" });
+  return {
+    lang: locals.lang,
+    discord: locals.discord,
+    defaultBanner: banner,
+    officialTags: tags,
+    providers: loginProviders,
+    limits: siteLimits,
+  };
 };

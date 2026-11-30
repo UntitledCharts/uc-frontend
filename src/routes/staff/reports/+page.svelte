@@ -1,7 +1,6 @@
 <script lang="ts">
   import { t } from "$lib/i18n.svelte.js";
   import { cn } from "$lib/utils.js";
-  import { onMount } from "svelte";
   import Seo from "$lib/components/seo.svelte";
   import Pager from "$lib/components/pager.svelte";
   import StaffSection from "$lib/components/staff-section.svelte";
@@ -11,7 +10,6 @@
   import { page } from "$app/state";
   import { replaceState } from "$app/navigation";
   import { session } from "$lib/state/session.svelte";
-  import { DEFAULT_LIMITS, fetchLimits } from "$lib/data/limits.js";
   import { fetchReports, REPORT_STATUSES, REPORT_TARGETS, type Report, type ReportStatus, type ReportTarget } from "$lib/data/index.js";
   import { RiFlagLine } from "$lib/icons.js";
 
@@ -27,10 +25,7 @@
 
   const reports = new PagedList<Report>((index) => fetchReports(fetch, key(), status, target, index));
 
-  let noteLimit = $state(DEFAULT_LIMITS.text.report_note);
-  onMount(() => {
-    fetchLimits().then((l) => (noteLimit = l.text.report_note));
-  });
+  const noteLimit = $derived(page.data.limits.text.report_note);
 
   let filtersFor = `${startStatus}:${startTarget}`;
   $effect.pre(() => {

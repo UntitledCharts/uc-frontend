@@ -1,10 +1,8 @@
 <script lang="ts">
   import { t } from "$lib/i18n.svelte.js";
-  import { onMount } from "svelte";
   import { page } from "$app/state";
   import { session } from "$lib/state/session.svelte";
   import { loginPath, postComment, type Comment } from "$lib/data/index.js";
-  import { DEFAULT_LIMITS, fetchLimits } from "$lib/data/limits.js";
   import { formFailure } from "$lib/data/uploads.js";
   import CoverArt from "./cover-art.svelte";
   import EmojiTextarea from "./emoji-textarea.svelte";
@@ -18,11 +16,7 @@
   let text = $state("");
   let busy = $state(false);
   let error = $state<string | null>(null);
-  let max = $state(DEFAULT_LIMITS.text.comment);
-
-  onMount(() => {
-    fetchLimits().then((limits) => (max = limits.text.comment));
-  });
+  const max = $derived(page.data.limits.text.comment);
 
   const content = $derived(text.trim());
   const canPost = $derived(!!content && text.length <= max && !busy);

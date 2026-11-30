@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { page } from "$app/state";
   import Seo from "$lib/components/seo.svelte";
   import { t, i18n } from "$lib/i18n.svelte.js";
   import { goto, afterNavigate } from "$app/navigation";
-  import { tick, onMount } from "svelte";
-  import { DEFAULT_LIMITS, fetchLimits, checkLimits } from "$lib/data/limits.js";
+  import { tick } from "svelte";
+  import { checkLimits } from "$lib/data/limits.js";
   import Button from "$lib/components/button.svelte";
   import ChartFields from "$lib/components/chart-fields.svelte";
   import FileSlot from "$lib/components/file-slot.svelte";
@@ -74,10 +75,7 @@
   }
 
   let submitting = $state(false);
-  let limits = $state(DEFAULT_LIMITS);
-  onMount(() => {
-    fetchLimits().then((l) => (limits = l));
-  });
+  const limits = $derived(page.data.limits);
   let error = $state<string | null>(null);
   let errorBox = $state<HTMLDivElement | null>(null);
 

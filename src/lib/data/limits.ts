@@ -2,7 +2,6 @@ import { API_URL } from "$lib/config.js";
 import { t } from "$lib/i18n.svelte.js";
 
 // what GET /v1/limits accepts for a chart's text, custom tags, level and files
-// The defaults mirror the API so the forms still enforce sensible limits if the request fails.
 export type Limits = {
   files: { jacket: number; chart: number; audio: number; preview: number; background: number; avatar: number; banner: number; resource: number };
   text: {
@@ -29,33 +28,47 @@ export type Limits = {
   min_music_seconds: number;
 };
 
-export const DEFAULT_LIMITS: Limits = {
-  files: { jacket: 7864320, chart: 20971520, audio: 52428800, preview: 5242880, background: 15728640, avatar: 20971520, banner: 41943040, resource: 20971520 },
-  text: { title: 50, artists: 50, author: 50, description: 1000, account_description: 1000, per_tag: 20, tags_count: 5, comment: 1500, review_note: 1000, notice: 1000, notification_title: 200, notification_content: 4000, report_explanation: 1000, report_note: 1000, resource_title: 100, resource_subtitle: 100, resource_description: 2000, resource_author: 100 },
-  rating: { min: -999, max: 999, decimal_places: 4 },
-  min_music_seconds: 20,
-};
+const numbers = (value: unknown): value is Record<string, number> =>
+  !!value && typeof value === "object" && Object.values(value).every((item) => typeof item === "number");
 
-export async function fetchLimits(fetchFn: typeof fetch = fetch): Promise<Limits> {
-  try {
-    const res = await fetchFn(`${API_URL}/v1/limits`);
-    if (!res.ok) return DEFAULT_LIMITS;
-    const json = (await res.json()) as {
-      files?: Partial<Limits["files"]>;
-      text?: Partial<Omit<Limits["text"], "per_tag">> & { tag?: number };
-      rating?: Partial<Limits["rating"]>;
-      min_music_seconds?: number;
-    };
-    const { tag, ...text } = json.text ?? {};
-    return {
-      files: { ...DEFAULT_LIMITS.files, ...json.files },
-      text: { ...DEFAULT_LIMITS.text, ...text, ...(tag === undefined ? {} : { per_tag: tag }) },
-      rating: { ...DEFAULT_LIMITS.rating, ...json.rating },
-      min_music_seconds: json.min_music_seconds ?? DEFAULT_LIMITS.min_music_seconds,
-    };
-  } catch {
-    return DEFAULT_LIMITS;
-  }
+// the API's whole answer, or undefined when any part is missing: the backend requires every value
+export function readLimits(body: unknown): Limits | undefined {
+  const json = body as { files?: unknown; text?: unknown; rating?: unknown; min_music_seconds?: unknown } | null;
+  if (!json || !numbers(json.files) || !numbers(json.text) || !numbers(json.rating) || typeof json.min_music_seconds !== "number") return;
+  const { tag, ...text } = json.text;
+  const limits = {
+    files: json.files,
+    text: { ...text, per_tag: tag },
+    rating: json.rating,
+    min_music_seconds: json.min_music_seconds,
+  } as unknown as Limits;
+  const fileKeys: (keyof Limits["files"])[] = ["jacket", "chart", "audio", "preview", "background", "avatar", "banner", "resource"];
+  const textKeys: (keyof Limits["text"])[] = [
+    "title",
+    "artists",
+    "author",
+    "description",
+    "account_description",
+    "per_tag",
+    "tags_count",
+    "comment",
+    "review_note",
+    "notice",
+    "notification_title",
+    "notification_content",
+    "report_explanation",
+    "report_note",
+    "resource_title",
+    "resource_subtitle",
+    "resource_description",
+    "resource_author",
+  ];
+  const ratingKeys: (keyof Limits["rating"])[] = ["min", "max", "decimal_places"];
+  const complete =
+    fileKeys.every((key) => typeof limits.files[key] === "number") &&
+    textKeys.every((key) => typeof limits.text[key] === "number") &&
+    ratingKeys.every((key) => typeof limits.rating[key] === "number");
+  return complete ? limits : undefined;
 }
 
 const mb = (bytes: number) => `${Math.round((bytes / 1048576) * 10) / 10} MB`;

@@ -67,6 +67,7 @@ export const STAFF_ACTIONS = [
   "resource_edit",
   "resource_files",
   "resource_delete",
+  "review_request",
 ] as const;
 export const STAFF_TARGETS = ["chart", "account", "comment", "record", "report", "resource"] as const;
 export const STAFF_TARGET_LABELS: Record<(typeof STAFF_TARGETS)[number], string> = {
@@ -224,6 +225,8 @@ export const REVISION_CHANGES = [
   "preview",
   "jacket",
   "background",
+  // a revision staff started only to have the chart reviewed again
+  "needs_review",
 ] as const;
 export type RevisionChange = (typeof REVISION_CHANGES)[number];
 
@@ -251,6 +254,9 @@ export type ChartRevision = {
   // both oldest first
   reviews: ChartReview[];
   visibility_changes: ChartVisibilityChange[];
+  // who marked a needs_review revision, an account or the admin key
+  requested_by: AccountSummary | null;
+  requested_by_admin_key: boolean;
 };
 
 export type Comment = {

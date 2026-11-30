@@ -10,6 +10,7 @@
     isSpotlight,
     relativeTime,
     SPOTLIGHT_TIER,
+    STAFF_PICK_TIER,
     staffUserPath,
     type ChartDetails,
     type ChartSpotlight,
@@ -36,6 +37,8 @@
   const mine = $derived(shown.some((n) => n.nominator.id === me));
   const canNominate = $derived(!mine && !chart.deleted_at && (lit || chart.status === "PUBLIC"));
   const canForce = $derived(!lit && !chart.deleted_at && session.can("chart.force_spotlight"));
+  // the same permission takes it out again, down to a staff pick like enough removal nominations do
+  const canForceRemove = $derived(lit && !chart.deleted_at && session.can("chart.force_spotlight"));
 
   let latestLoad = 0;
   async function load(id: string) {
@@ -84,6 +87,7 @@
           : nominateSpotlight(key, chart.id),
     );
   const force = () => act((key) => setChartTier(key, chart.id, SPOTLIGHT_TIER));
+  const forceRemove = () => act((key) => setChartTier(key, chart.id, STAFF_PICK_TIER));
 </script>
 
 {#snippet nominators(list: SpotlightNomination[], empty: string)}
@@ -135,6 +139,12 @@
         <Button type="button" size="sm" variant="outline" disabled={busy} class="rounded-full" onclick={force}>
           <RiAwardFill class="size-4 text-amber-500" />
           {t("staff.forceSpotlight")}
+        </Button>
+      {/if}
+      {#if canForceRemove}
+        <Button type="button" size="sm" variant="outline" disabled={busy} class="rounded-full" onclick={forceRemove}>
+          <RiAwardLine class="size-4" />
+          {t("staff.forceRemoveSpotlight")}
         </Button>
       {/if}
       <p

@@ -86,7 +86,7 @@ export const setChartVisibility = (
     ...(notice === undefined ? {} : { notice }),
   });
 
-// 0 not picked, 1 staff pick, 2 spotlight which also needs chart.force_spotlight; a spotlight chart can't be set lower
+// 0 not picked, 1 staff pick, 2 spotlight which also needs chart.force_spotlight; only that permission lowers a spotlight chart
 export const setChartTier = (key: string, id: string, tier: number) =>
   call(key, "PUT", `/v1/charts/${id}/tier`, { tier });
 
@@ -109,6 +109,9 @@ export const reviewChart = (key: string, id: string, note: string | null) =>
   call(key, "PUT", `/v1/charts/${id}/review`, { note });
 
 export const unreviewChart = (key: string, id: string) => call(key, "DELETE", `/v1/charts/${id}/review`);
+
+// sends a reviewed chart back to the review queue with a revision that only asks for a review
+export const markNeedsReview = (key: string, id: string) => call(key, "POST", `/v1/charts/${id}/needs-review`);
 
 // staff with chart.metadata can set a rating with decimals on anyone's chart
 export const setChartConstant = (key: string, id: string, constant: number) =>

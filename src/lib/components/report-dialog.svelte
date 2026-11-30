@@ -1,8 +1,7 @@
 <script lang="ts">
+  import { page } from "$app/state";
   import { t } from "$lib/i18n.svelte.js";
-  import { onMount } from "svelte";
   import { session } from "$lib/state/session.svelte";
-  import { DEFAULT_LIMITS, fetchLimits } from "$lib/data/limits.js";
   import { reasonName, reportFailure, reportReasons, sendReport, type ReportSubject } from "$lib/data/index.js";
   import Modal from "./modal.svelte";
   import Button from "./button.svelte";
@@ -24,13 +23,10 @@
   let busy = $state(false);
   let error = $state<string | null>(null);
   let sent = $state(false);
-  let limit = $state(DEFAULT_LIMITS.text.report_explanation);
+  const limit = $derived(page.data.limits.text.report_explanation);
 
   const replay = $derived(subject?.kind === "replay");
 
-  onMount(() => {
-    fetchLimits().then((l) => (limit = l.text.report_explanation));
-  });
 
   async function load(kind: "chart" | "comment") {
     failed = false;

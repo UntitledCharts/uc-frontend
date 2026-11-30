@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from "$app/state";
   import { segments, t, i18n } from "$lib/i18n.svelte.js";
   import Seo from "$lib/components/seo.svelte";
   import Button from "$lib/components/button.svelte";
@@ -15,10 +16,9 @@
   import Pager from "$lib/components/pager.svelte";
   import { PagedList } from "$lib/state/paged-list.svelte.js";
   import { cn } from "$lib/utils.js";
-  import { onMount } from "svelte";
   import { goto, invalidateAll } from "$app/navigation";
   import { session } from "$lib/state/session.svelte";
-  import { DEFAULT_LIMITS, fetchLimits, checkLimits } from "$lib/data/limits.js";
+  import { checkLimits } from "$lib/data/limits.js";
   import { formFailure } from "$lib/data/uploads.js";
   import {
     chartFieldChanges,
@@ -42,6 +42,7 @@
     staffChartPath,
     staffUserPath,
     unreviewChart,
+    markNeedsReview,
     leaderboardMeta,
     LEADERBOARD_TYPES,
     type AccountSummary,
@@ -116,7 +117,12 @@
         : t(statusKeys[chart.status]),
   );
 
-  const changeLabels: Record<RevisionChange, string> = {
+  // a needs_review revision says who asked instead of listing a change
+  type EditChange = Exclude<RevisionChange, "needs_review">;
+  const isEdit = (change: RevisionChange): change is EditChange => change !== "needs_review";
+  const requester = (revision: ChartRevision) =>
+    revision.requested_by?.username ?? (revision.requested_by_admin_key ? t("staff.adminKey") : t("generic.deletedAccount"));
+  const changeLabels: Record<EditChange, string> = {
     rating: "generic.rating",
     difficulty: "generic.difficulty",
     tags: "generic.tags",
@@ -167,10 +173,7 @@
     return t("staff.visibilityChanged", [statusName(change.previous_status), statusName(change.status)]);
   }
 
-  let limits = $state(DEFAULT_LIMITS);
-  onMount(() => {
-    fetchLimits().then((l) => (limits = l));
-  });
+  const limits = $derived(page.data.limits);
 
   type Message = { ok: boolean; text: string } | null;
 
@@ -528,6 +531,12 @@
                   {t("staff.removeReview")}
                 </Button>
               {/if}
+              <!-- a revision nobody reviewed yet is in the queue already -->
+              {#if current?.reviews.length}
+                <Button type="button" variant="outline" disabled={reviewBusy} onclick={() => review(markNeedsReview)} class="rounded-full">
+                  {t("staff.markNeedsReview")}
+                </Button>
+              {/if}
             {/if}
             <p
               aria-live="polite"
@@ -575,6 +584,7 @@
         {:else}
           <ol class="space-y-4">
             {#each data.revisions as revision (revision.revision)}
+              {@const edits = revision.changes.filter(isEdit)}
               <li class="space-y-2 border-b pb-4 last:border-0 last:pb-0">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="text-sm font-semibold">{t("staff.revision", [revision.revision])}</span>
@@ -584,12 +594,17 @@
                   <span class="text-muted-foreground text-xs" title={fullDate(revision.created_at)}>{relativeTime(revision.created_at)}</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
-                  {#if revision.changes.length}
+                  {#if revision.changes.includes("needs_review")}
+                    <span class={cn(chip, "border-amber-400/40 bg-amber-400/15 text-amber-700 dark:text-amber-300")}>
+                      {t("staff.markedNeedsReview", [requester(revision)])}
+                    </span>
+                  {/if}
+                  {#if edits.length}
                     <span class="text-muted-foreground text-xs">{t("staff.changed")}</span>
-                    {#each revision.changes as change (change)}
+                    {#each edits as change (change)}
                       <span class="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs">{t(changeLabels[change])}</span>
                     {/each}
-                  {:else}
+                  {:else if !revision.changes.includes("needs_review")}
                     <span class="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs">{t("staff.firstUpload")}</span>
                   {/if}
                 </div>

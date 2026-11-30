@@ -1,7 +1,8 @@
 // Moves an element to the end of <body> while it's mounted, so menus aren't clipped or covered by
-// the boxes they're opened from (overflow, stacking contexts, backdrop filters).
+// the boxes they're opened from (overflow, stacking contexts, backdrop filters). Inside a modal dialog
+// it goes to the end of the dialog instead: the page under one can't be seen or clicked.
 export function portal(node: HTMLElement) {
-  document.body.appendChild(node);
+  (node.parentElement?.closest("dialog") ?? document.body).appendChild(node);
   return {
     destroy() {
       node.remove();

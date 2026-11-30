@@ -9,7 +9,7 @@
   import { session } from "$lib/state/session.svelte";
   import { setChartVisibility, type Chart, type Failure } from "$lib/data/index.js";
   import { formatTime } from "$lib/data/format.js";
-  import { DEFAULT_LIMITS } from "$lib/data/limits.js";
+  import { page } from "$app/state";
   import { formFailure } from "$lib/data/uploads.js";
   import { cn } from "$lib/utils.js";
   import CharCount from "./char-count.svelte";
@@ -154,12 +154,12 @@
       <label class={cn("block space-y-1.5", !canNotice && "opacity-60")}>
         <span class="flex items-baseline justify-between gap-2">
           <span class="text-sm font-medium">{t("visibility.notice")} <span class="text-muted-foreground font-normal">{t("generic.optional")}</span></span>
-          <CharCount value={notice} max={DEFAULT_LIMITS.text.notice} />
+          <CharCount value={notice} max={page.data.limits.text.notice} />
         </span>
         <textarea
           bind:value={notice}
           rows={4}
-          maxlength={DEFAULT_LIMITS.text.notice}
+          maxlength={page.data.limits.text.notice}
           disabled={!canNotice}
           class="bg-background focus-visible:ring-ring/50 w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus-visible:ring-2 disabled:cursor-not-allowed"
         ></textarea>

@@ -3,7 +3,7 @@
   import { cn } from "$lib/utils.js";
   import { session } from "$lib/state/session.svelte";
   import { sendNotification, staffFailure } from "$lib/data/staff.js";
-  import { DEFAULT_LIMITS } from "$lib/data/limits.js";
+  import { page } from "$app/state";
   import Button from "./button.svelte";
   import Select from "./select.svelte";
   import { SEVERITIES, type Severity } from "$lib/data/index.js";
@@ -44,18 +44,18 @@
 
 <form onsubmit={send} class="space-y-3">
   <label class="block space-y-1.5">
-    <span class="flex items-baseline justify-between gap-2"><span class="text-sm font-medium">{t("generic.title")}</span><CharCount value={title} max={DEFAULT_LIMITS.text.notification_title} /></span>
-    <input bind:value={title} type="text" required maxlength={DEFAULT_LIMITS.text.notification_title} class={inputClass} />
+    <span class="flex items-baseline justify-between gap-2"><span class="text-sm font-medium">{t("generic.title")}</span><CharCount value={title} max={page.data.limits.text.notification_title} /></span>
+    <input bind:value={title} type="text" required maxlength={page.data.limits.text.notification_title} class={inputClass} />
   </label>
   <label class="block space-y-1.5">
     <span class="flex items-baseline justify-between gap-2">
       <span class="text-sm font-medium">{t("staff.notificationContent")} <span class="text-muted-foreground font-normal">{t("generic.optional")}</span></span>
-      <CharCount value={content} max={DEFAULT_LIMITS.text.notification_content} />
+      <CharCount value={content} max={page.data.limits.text.notification_content} />
     </span>
     <textarea
       bind:value={content}
       rows={4}
-      maxlength={DEFAULT_LIMITS.text.notification_content}
+      maxlength={page.data.limits.text.notification_content}
       class="bg-background focus-visible:ring-ring/50 w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus-visible:ring-2"
     ></textarea>
   </label>
