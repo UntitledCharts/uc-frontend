@@ -36,11 +36,19 @@
     if (result) {
       items = result.data;
       loaded = true;
-      // closed before they came in, so nobody saw them
-      if (open && (await markNotificationsRead(key, result.data)).ok) await session.refreshUnread();
     }
     loading = false;
   }
+
+  // what the open bell shows is read, rows kept from an earlier opening included
+  $effect(() => {
+    const shown = items;
+    const key = session.sessionKey;
+    if (!open || !key || !shown.length) return;
+    markNotificationsRead(key, shown).then((res) => {
+      if (res.ok && key === session.sessionKey) void session.refreshUnread();
+    });
+  });
 
   $effect(() => {
     if (!open) return;
