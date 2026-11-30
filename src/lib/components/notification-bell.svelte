@@ -18,7 +18,7 @@
   import { holdScroll } from "$lib/portal.js";
   import { RiNotification3Fill, RiNotification3Line } from "$lib/icons.js";
 
-  // the newest notifications under the header bell, opening it counts as seeing all of them
+  // the newest notifications under the header bell, opening it marks the ones it shows read
   const RECENT = 8;
   const onNotifications = $derived(page.url.pathname.startsWith("/notifications"));
 
@@ -36,7 +36,7 @@
     if (result) {
       items = result.data;
       loaded = true;
-      if ((await markNotificationsRead(key, { kind: null, severity: null, unread: false })).ok) await session.refreshUnread();
+      if ((await markNotificationsRead(key, result.data)).ok) await session.refreshUnread();
     }
     loading = false;
   }

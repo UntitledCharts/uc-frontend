@@ -1,5 +1,5 @@
 import { hasMessage, i18n, t } from "$lib/i18n.svelte.js";
-import { API_URL, apiFetch, bearer, send, type Paged, type Result } from "./api.js";
+import { API_URL, apiFetch, bearer, jsonBody, send, type Paged, type Result } from "./api.js";
 import { relativeTime } from "./format.js";
 
 export const SEVERITIES = ["critical", "important", "moderate", "informational"] as const;
@@ -24,12 +24,11 @@ export const NOTIFICATION_KINDS = ["charts", "comments", "account", "staff"] as 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 export type NotificationFilter = { kind: NotificationKind | null; severity: Severity | null; unread: boolean };
 
-// marking read takes kind and severity only, it only ever touches unread ones
-function filterQuery(filter: NotificationFilter, withUnread = true): string {
+function filterQuery(filter: NotificationFilter): string {
   const query = new URLSearchParams();
   if (filter.kind) query.set("kind", filter.kind);
   if (filter.severity) query.set("severity", filter.severity);
-  if (withUnread && filter.unread) query.set("only_unread", "true");
+  if (filter.unread) query.set("only_unread", "true");
   return query.toString();
 }
 
@@ -92,9 +91,16 @@ export async function fetchUnreadNotifications(
 }
 
 // every page of the list the same filter shows
-export function markNotificationsRead(sessionKey: string, filter: NotificationFilter): Promise<Result> {
-  const query = filterQuery(filter, false);
-  return send(`${API_URL}/v1/me/notifications/read${query ? `?${query}` : ""}`, { method: "POST", headers: bearer(sessionKey) });
+// only the notifications a list showed are read, nothing is sent when they all already are
+export function markNotificationsRead(sessionKey: string, shown: UserNotification[]): Promise<Result> {
+  const ids = shown.filter((notification) => !notification.is_read).map((notification) => notification.id);
+  if (!ids.length) return Promise.resolve({ ok: true });
+  const json = jsonBody({ ids });
+  return send(`${API_URL}/v1/me/notifications/read`, {
+    method: "POST",
+    headers: { ...json.headers, ...bearer(sessionKey) },
+    body: json.body,
+  });
 }
 
 export const deleteNotification = (sessionKey: string, id: number): Promise<Result> =>

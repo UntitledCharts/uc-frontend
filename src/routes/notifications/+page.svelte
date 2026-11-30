@@ -33,7 +33,7 @@
   } from "$lib/data/index.js";
   import { RiCheckLine, RiDeleteBinLine, RiNotification3Line } from "$lib/icons.js";
 
-  // notifications newest first, by kind, severity and unread from the url; seeing a list counts as reading all of it
+  // notifications newest first, by kind, severity and unread from the url; a page marks the ones it shows read
   const PER_PAGE = ["10", "20", "50", "100"] as const;
   type PerPage = (typeof PER_PAGE)[number];
   const perPageOptions = PER_PAGE.map((value) => ({ value, label: value }));
@@ -75,7 +75,7 @@
     if (!shown.unread) {
       const result = await fetchNotifications(fetch, sessionKey, index, size, shown);
       if (stale()) return null;
-      if (result && (await markNotificationsRead(sessionKey, shown)).ok) await session.refreshUnread();
+      if (result && (await markNotificationsRead(sessionKey, result.data)).ok) await session.refreshUnread();
       return result;
     }
     let rows = unreadRows;
@@ -83,9 +83,11 @@
       rows = await fetchUnreadNotifications(fetch, sessionKey, shown);
       if (!rows || stale()) return null;
       unreadRows = rows;
-      if ((await markNotificationsRead(sessionKey, shown)).ok) await session.refreshUnread();
     }
-    return { data: rows.slice(index * size, (index + 1) * size), pageCount: Math.max(1, Math.ceil(rows.length / size)) };
+    const pageRows = rows.slice(index * size, (index + 1) * size);
+    if (stale()) return null;
+    if ((await markNotificationsRead(sessionKey, pageRows)).ok) await session.refreshUnread();
+    return { data: pageRows, pageCount: Math.max(1, Math.ceil(rows.length / size)) };
   });
 
   let filterFor = filterSig();
