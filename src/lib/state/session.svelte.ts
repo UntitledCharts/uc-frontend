@@ -43,7 +43,8 @@ class SessionState {
   unread = $state(0);
   unreadCritical = $state(0);
 
-  sessionKey: string | null = null;
+  // reactive, so what an account loaded follows a new key for the same account too
+  sessionKey = $state<string | null>(null);
 
   // the signed-in account's staff permissions, the api still checks every request
   can = (permission: string): boolean => !!this.user?.permissions.includes(permission);

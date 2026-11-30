@@ -40,8 +40,6 @@
   let reportedPlaying = false;
   let readyOnce = false;
   let rebuildTimer: ReturnType<typeof setTimeout> | undefined;
-  // whether a rebuild that disposed the player was going to play, a newer one taking over keeps it
-  let pendingResume: boolean | undefined;
 
   const bytes = async (url: string) => {
     const response = await fetch(url);
@@ -130,23 +128,29 @@
     onError?.(text);
   };
 
+  // a player that's been replaced says nothing, so its pause on disposal leaves `playing` as the wish to play
   const attach = (next: WatchPreview) => {
     next.addEventListener("timeupdate", () => {
+      if (next !== player) return;
       reportedTime = next.currentTime;
       time = next.currentTime;
     });
     next.addEventListener("play", () => {
+      if (next !== player) return;
       reportedPlaying = true;
       playing = true;
     });
     next.addEventListener("pause", () => {
+      if (next !== player) return;
       reportedPlaying = false;
       playing = false;
     });
-    next.addEventListener("error", (event) => fail((event as CustomEvent).detail));
+    next.addEventListener("error", (event) => {
+      if (next === player) fail((event as CustomEvent).detail);
+    });
   };
 
-  const build = async (at: number, resume?: boolean) => {
+  const build = async (at: number) => {
     if (!canvas || !pkg || !chartFiles || !engineFiles) return;
     const loading = Promise.all([pkg, chartFiles, engineFiles]);
     const current = ++generation;
@@ -155,10 +159,9 @@
       if (current !== generation) return;
       // the old player kept going while the files loaded
       const position = player?.currentTime ?? at;
-      const resumePlayback = player ? !player.paused : (pendingResume ?? resume);
-      pendingResume = resumePlayback;
-      player?.dispose();
+      const old = player;
       player = undefined;
+      old?.dispose();
       status = "loading";
       progress = 0;
       const next = await create(
@@ -176,7 +179,8 @@
         return;
       }
       player = next;
-      pendingResume = undefined;
+      // it starts paused, the old one's state went with it
+      reportedPlaying = false;
       attach(next);
       next.muted = muted;
       duration = next.duration;
@@ -186,10 +190,10 @@
         readyOnce = true;
         onReady?.();
       }
-      if (resumePlayback ?? untrack(() => playing)) await next.play();
+      // whatever wants it playing now, after the wait, not before it
+      if (untrack(() => playing)) await next.play();
     } catch (error) {
       if (current !== generation) return;
-      pendingResume = undefined;
       fail(error);
     }
   };
@@ -251,7 +255,7 @@
     if (!files || files === engineFor || untrack(() => status) === "idle") return;
     useResources(files);
     clearTimeout(rebuildTimer);
-    void build(player?.currentTime ?? untrack(() => time), !(player?.paused ?? true));
+    void build(player?.currentTime ?? untrack(() => time));
   });
 
   $effect(() => {
@@ -260,7 +264,7 @@
     clearTimeout(rebuildTimer);
     rebuildTimer = setTimeout(() => {
       const at = player?.currentTime ?? time;
-      void build(at, !(player?.paused ?? true));
+      void build(at);
     }, rebuildDelay);
   });
 
