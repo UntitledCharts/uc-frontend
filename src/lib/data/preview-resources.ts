@@ -1,4 +1,5 @@
 import type { PreviewResources } from "$lib/chart-preview";
+import { normalizeResourceLocale } from "./resources.js";
 import { PREVIEW_RESOURCE_KINDS, type Resource } from "./types.js";
 
 // the engine, sound effect, skin and particle the chart preview plays with, by name
@@ -14,8 +15,14 @@ const sortOrder = (engine: Resource): number => {
   const order = engine.settings.sort_order;
   return typeof order === "number" ? order : Number.POSITIVE_INFINITY;
 };
-const find = (list: Resource[], kind: keyof PreviewSelection, name: string | null | undefined) =>
-  list.find((resource) => resource.kind === kind && (resource.name === name || (name !== null && name !== undefined && resource.aliases.includes(name))));
+function find(list: Resource[], kind: keyof PreviewSelection, name: string | null | undefined) {
+  if (name == null) return undefined;
+  const matching = list.filter((resource) => resource.kind === kind);
+  const canonical = matching.find((resource) => resource.name === name);
+  if (canonical) return canonical;
+  const aliases = matching.filter((resource) => resource.aliases.includes(name));
+  return aliases.length === 1 ? aliases[0] : undefined;
+}
 
 export function defaultEngine(list: Resource[]): Resource | undefined {
   return list.filter((resource) => resource.kind === "engine").sort((a, b) =>
@@ -31,7 +38,7 @@ export function defaultSelection(list: Resource[], lang: string): PreviewSelecti
   const wanted: PreviewSelection = {
     engine: engine.name,
     skin: text(Object.entries(record(engine.settings.skin_locales)).find(([locale]) =>
-      locale.toLowerCase().replaceAll("_", "-") === lang.toLowerCase().replaceAll("_", "-"),
+      normalizeResourceLocale(locale) === normalizeResourceLocale(lang),
     )?.[1]) ?? text(engine.settings.skin) ?? "",
     effect: text(engine.settings.effect) ?? "",
     particle: text(engine.settings.particle) ?? "",

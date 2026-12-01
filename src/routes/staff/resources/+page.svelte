@@ -9,7 +9,7 @@
   import { session } from "$lib/state/session.svelte";
   import {
     defaultEngine,
-    fetchOfficialResources,
+    fetchManagedResources,
     localizedResourceText,
     fullDate,
     relativeTime,
@@ -38,13 +38,15 @@
   let resources = $state<Resource[]>([]);
   let loading = $state(true);
   let failed = $state(false);
-  const defaultName = $derived(defaultEngine(resources)?.name);
+  const defaultName = $derived(defaultEngine(resources.filter((resource) => !resource.outdated))?.name);
   const shown = $derived(resources.filter((resource) => resource.kind === tab));
 
   async function load() {
+    const key = session.sessionKey;
+    if (!key) return;
     loading = true;
     failed = false;
-    const list = await fetchOfficialResources(fetch);
+    const list = await fetchManagedResources(fetch, key);
     loading = false;
     if (list) resources = list;
     else failed = true;
@@ -90,6 +92,9 @@
                 <p class="truncate text-[15px] font-bold group-hover:underline">{localizedResourceText(resource.title, i18n.lang)}</p>
                 {#if resource.kind === "engine" && resource.name === defaultName}
                   <span class="bg-primary/10 text-primary shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold">{t("resources.defaultBadge")}</span>
+                {/if}
+                {#if resource.outdated}
+                  <span class="bg-muted text-muted-foreground shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold">{t("resources.outdatedBadge")}</span>
                 {/if}
               </div>
               {#if resource.subtitle}<p class="text-muted-foreground truncate text-xs">{localizedResourceText(resource.subtitle, i18n.lang)}</p>{/if}

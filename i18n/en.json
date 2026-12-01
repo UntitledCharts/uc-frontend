@@ -1015,7 +1015,9 @@
     "addLocale": "Add language",
     "removeLocale": "Remove language",
     "duplicateLocale": "Enter each language code once.",
+    "invalidLocale": "Enter a language code such as en or pt-BR.",
     "deleteConfirm": "Delete {1} and its files?",
+    "changed": "This resource was replaced. Reload the page before trying again.",
     "nameTaken": "The name {1} is already in use.",
     "inUse": "Change the defaults of these engines before deleting this resource: {1}.",
     "unknownReference": "The official resource {1} is missing or outdated.",
@@ -1023,6 +1025,7 @@
     "invalidTag": "Each tag needs a title or icon.",
     "invalidSettings": "Check the engine’s default resource settings.",
     "outdatedEngine": "Upload current engine files before making this the server default.",
+    "outdatedBadge": "File upgrade needed",
     "currentFile": "Current file",
     "noFile": "No file uploaded",
     "slots": {

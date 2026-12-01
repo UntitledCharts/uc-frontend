@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
-  import { page } from "$app/state";
+  import { goto, replaceState } from "$app/navigation";
+  import { onDestroy } from "svelte";
+  import { navigating, page } from "$app/state";
   import { i18n, t } from "$lib/i18n.svelte.js";
   import { session } from "$lib/state/session.svelte";
   import { cn } from "$lib/utils.js";
@@ -11,6 +12,7 @@
     fetchOfficialResources,
     fetchResource,
     localizedResourceText,
+    normalizeResourceLocale,
     replaceResourceFiles,
     resourceFailure,
     RESOURCE_KIND_LABELS,
@@ -36,6 +38,7 @@
   const BUILTIN_BACKGROUND = "PLEASE-SELECT";
   const NAME_PATTERN = "[A-Za-z0-9_\\-]{1,64}";
   const LOCALIZATION_EXAMPLE = '##LOCALIZE:{"en":"Hello","ko":"안녕하세요"}';
+  const LOCALE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   const inputClass =
     "bg-background focus-visible:ring-ring/50 h-10 w-full rounded-xl border px-3 text-sm outline-none focus-visible:ring-2";
 
@@ -57,17 +60,23 @@
   let files = $state<Record<string, File | null>>({});
   let busy = $state(false);
   let showDelete = $state(false);
+  let deleteTarget = $state<Resource | null>(null);
   let message = $state<{ ok: boolean; text: string } | null>(null);
+  let active = true;
+  onDestroy(() => { active = false; });
+  const stillEditing = () => active && !navigating.to;
+
+  function defaultValue(found: Resource, field: typeof DEFAULT_FIELDS[number]): string {
+    const value = found.settings[field];
+    return typeof value === "string" ? value : field === "background" ? BUILTIN_BACKGROUND : "";
+  }
 
   function use(found: Resource, preserveFiles = false) {
     resource = found;
     itemName = found.name;
     values = { title: found.title, subtitle: found.subtitle, description: found.description, author: found.author };
     tags = found.tags.map((tag) => ({ ...tag }));
-    for (const field of DEFAULT_FIELDS) {
-      const value = found.settings[field];
-      defaults[field] = typeof value === "string" ? value : field === "background" ? BUILTIN_BACKGROUND : "";
-    }
+    for (const field of DEFAULT_FIELDS) defaults[field] = defaultValue(found, field);
     isDefault = found.settings.is_default === true;
     const locales = found.settings.skin_locales;
     localizedSkins = locales && typeof locales === "object"
@@ -92,8 +101,17 @@
     if (canEdit && name) void load();
   });
 
-  const localeCodes = $derived(localizedSkins.map(({ locale }) => locale.trim().toLowerCase()));
-  const duplicateLocale = $derived(new Set(localeCodes).size !== localeCodes.length);
+  const initialLocales = $derived(Object.entries(resource?.settings.skin_locales ?? {}).sort());
+  const localeCodes = $derived(localizedSkins.map(({ locale }) => normalizeResourceLocale(locale)));
+  const localeEntries = $derived(localizedSkins.map(({ locale, skin }, index) => [
+    initialLocales.some(([key]) => key === locale) ? locale : localeCodes[index],
+    skin,
+  ]).sort());
+  const localesChanged = $derived(JSON.stringify(localeEntries) !== JSON.stringify(initialLocales));
+  const duplicateLocale = $derived(localesChanged && new Set(localeCodes).size !== localeCodes.length);
+  const invalidLocale = $derived(localesChanged && localizedSkins.some(({ locale }, index) =>
+    !initialLocales.some(([key]) => key === locale) && (localeCodes[index].length > 35 || !LOCALE_PATTERN.test(localeCodes[index])),
+  ));
   const normalizedTags = $derived(tags.map(({ title, icon }) => ({ title: title.trim(), icon: icon.trim() })));
   const invalidTags = $derived(normalizedTags.some(({ title, icon }) => !title && !icon));
   const changes = $derived.by(() => {
@@ -102,16 +120,13 @@
     for (const field of TEXT_FIELDS) if (!resource || values[field].trim() !== resource[field]) out[field] = values[field];
     if (!resource || JSON.stringify(normalizedTags) !== JSON.stringify(resource.tags)) out.tags = normalizedTags;
     if (kind === "engine" && resource && catalog) {
-      const skinLocales = Object.fromEntries(localizedSkins.map(({ skin }, index) => [localeCodes[index], skin]));
-      const initialLocales = Object.entries(resource.settings.skin_locales ?? {}).map(([locale, skin]) => [locale.toLowerCase(), skin]);
-      const settings: Record<string, unknown> = { ...resource.settings, ...defaults, skin_locales: skinLocales };
-      if (isDefault !== (resource.settings.is_default === true)) Object.assign(settings, { is_default: isDefault });
-      else delete settings.is_default;
-      if (
-        DEFAULT_FIELDS.some((field) => defaults[field] !== resource?.settings[field]) ||
-        JSON.stringify(Object.entries(skinLocales).sort()) !== JSON.stringify(initialLocales.sort()) ||
-        isDefault !== (resource.settings.is_default === true)
-      ) out.settings = settings;
+      const settings: Record<string, unknown> = {};
+      for (const field of DEFAULT_FIELDS) {
+        if (defaults[field] !== defaultValue(resource, field)) settings[field] = defaults[field];
+      }
+      if (localesChanged) settings.skin_locales = Object.fromEntries(localeEntries);
+      if (isDefault !== (resource.settings.is_default === true)) settings.is_default = isDefault;
+      if (Object.keys(settings).length) out.settings = settings;
     }
     return out;
   });
@@ -125,7 +140,7 @@
   async function save(event: SubmitEvent) {
     event.preventDefault();
     const key = session.sessionKey;
-    if (!key || busy || !ready || duplicateLocale || invalidTags) return;
+    if (!key || busy || !ready || duplicateLocale || invalidLocale || invalidTags) return;
     busy = true;
     message = null;
     const current = resource;
@@ -133,26 +148,35 @@
     if (!current) {
       if (kind !== "engine") {
         const result = await createOfficialResource(key, kind, changes, picked);
-        if (result.ok) await goto(itemHref(submittedName), { replaceState: true });
-        else message = { ok: false, text: resourceFailure(result, kind) };
+        if (result.ok && stillEditing()) await goto(itemHref(submittedName), { replaceState: true });
+        if (!result.ok) message = { ok: false, text: resourceFailure(result, kind) };
       }
       busy = false;
       return;
     }
 
     let result: Result = { ok: true };
-    const metadataChanged = Object.keys(changes).length > 0;
-    if (metadataChanged) result = await editResource(key, kind, current.name, changes);
-    const metadataSaved = metadataChanged && result.ok;
-    const savedName = metadataSaved ? submittedName : current.name;
-    if (result.ok && picked.length) result = await replaceResourceFiles(key, kind, savedName, picked);
-
-    if (result.ok && name !== savedName) {
-      await goto(itemHref(savedName), { replaceState: true, noScroll: true });
-    } else if (result.ok || metadataSaved) {
-      const fresh = await fetchResource(fetch, kind, savedName);
-      if (fresh) use(fresh, !result.ok);
-      else if (metadataSaved) resource = { ...current, ...changes, name: savedName };
+    let saved = current;
+    if (Object.keys(changes).length) {
+      const edited = await editResource(key, kind, current.name, current.id, changes);
+      result = edited;
+      if (edited.ok) {
+        saved = edited.data;
+        if (active) use(saved, true);
+      }
+    }
+    if (result.ok && picked.length) {
+      const uploaded = await replaceResourceFiles(key, kind, saved.name, saved.id, picked);
+      result = uploaded;
+      if (uploaded.ok) {
+        saved = uploaded.data;
+        if (active) use(saved);
+      }
+    }
+    if (stillEditing() && name !== saved.name) {
+      if (result.ok) await goto(itemHref(saved.name), { replaceState: true, noScroll: true });
+      // Keep the selected files in this editor so the failed upload can be retried.
+      else if (current.name !== saved.name) replaceState(itemHref(saved.name), page.state);
     }
 
     busy = false;
@@ -161,10 +185,11 @@
 
   async function remove(): Promise<string | null> {
     const key = session.sessionKey;
-    if (!key || !resource || kind === "engine") return t("generic.error");
-    const result = await deleteResource(key, kind, resource.name);
+    const target = deleteTarget;
+    if (!key || !target?.id || kind === "engine") return t("generic.error");
+    const result = await deleteResource(key, kind, target.name, target.id);
     if (!result.ok) return resourceFailure(result, kind);
-    await goto(backHref, { replaceState: true });
+    if (stillEditing()) await goto(backHref, { replaceState: true });
     return null;
   }
 </script>
@@ -260,7 +285,7 @@
                   <div class="grid items-end gap-2 sm:grid-cols-[8rem_1fr_auto]">
                     <label class="space-y-1.5">
                       <span class="block text-xs">{t("resources.locale")}</span>
-                      <input type="text" bind:value={row.locale} required pattern="[A-Za-z0-9]+(?:\-[A-Za-z0-9]+)*" placeholder="en" maxlength="35" class={inputClass} />
+                      <input type="text" bind:value={row.locale} placeholder="en" class={inputClass} />
                     </label>
                     <label class="space-y-1.5">
                       <span class="block text-xs">{t("resources.localeSkin")}</span>
@@ -272,6 +297,7 @@
                   </div>
                 {/each}
                 {#if duplicateLocale}<p class="text-sm text-rose-600">{t("resources.duplicateLocale")}</p>{/if}
+                {#if invalidLocale}<p class="text-sm text-rose-600">{t("resources.invalidLocale")}</p>{/if}
                 <Button variant="outline" size="sm" class="rounded-full" onclick={() => localizedSkins.push({ locale: "", skin: "" })}>
                   {t("resources.addLocale")}
                 </Button>
@@ -325,14 +351,14 @@
 
       <div class="flex flex-wrap items-center justify-end gap-3">
         {#if resource && kind !== "engine"}
-          <Button variant="destructive" class="mr-auto rounded-full" disabled={busy} onclick={() => (showDelete = true)}>
+          <Button variant="destructive" class="mr-auto rounded-full" disabled={busy} onclick={() => { deleteTarget = resource; showDelete = true; }}>
             {t("generic.delete")}
           </Button>
         {/if}
         {#if message}
           <p aria-live="polite" class={cn("text-sm", message.ok ? "text-muted-foreground" : "text-rose-600 dark:text-rose-400")}>{message.text}</p>
         {/if}
-        <Button type="submit" disabled={!ready || busy || duplicateLocale || invalidTags} class="rounded-full">
+        <Button type="submit" disabled={!ready || busy || duplicateLocale || invalidLocale || invalidTags} class="rounded-full">
           {t(name ? "generic.save" : "resources.add")}
         </Button>
       </div>
@@ -342,7 +368,7 @@
       <ConfirmDialog
         bind:open={showDelete}
         title={t("generic.delete")}
-        body={t("resources.deleteConfirm", [localizedResourceText(resource.title, i18n.lang)])}
+        body={t("resources.deleteConfirm", [localizedResourceText(deleteTarget?.title ?? resource.title, i18n.lang)])}
         confirmLabel={t("generic.delete")}
         onconfirm={remove}
         danger

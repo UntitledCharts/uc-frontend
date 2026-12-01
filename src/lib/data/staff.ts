@@ -2,7 +2,7 @@ import { API_URL } from "$lib/config.js";
 import { t } from "$lib/i18n.svelte.js";
 import { formatBytes, formatsLabel, formFailure } from "./uploads.js";
 import { RESOURCE_SLOTS, slotFormField, type ResourceSlot } from "./resources.js";
-import { bearer, editChart, jsonBody, send, type Failure, type Result } from "./api.js";
+import { bearer, editChart, jsonBody, mapResource, send, type Failure, type Result } from "./api.js";
 import { ADMIN_ONLY_PERMISSIONS, MOD_PERMISSIONS, type ReportStatus, type ResourceKind, type ResourceTag } from "./types.js";
 import type { Severity } from "./notifications.js";
 
@@ -48,26 +48,36 @@ export function createOfficialResource(
   return send(`${API_URL}/v1/resources/official/${kind}`, { method: "POST", headers: bearer(key), body: form });
 }
 
-export const deleteResource = (key: string, kind: ResourceKind, name: string) =>
-  call(key, "DELETE", `/v1/resources/${kind}/${encodeURIComponent(name)}`);
+const resourcePath = (kind: ResourceKind, name: string) => `/v1/resources/${kind}/${encodeURIComponent(name)}`;
+const resourceIdentity = (id: string) => `?expected_id=${encodeURIComponent(id)}`;
 
-export const editResource = (key: string, kind: ResourceKind, name: string, changes: ResourceChanges) =>
-  call(key, "PATCH", `/v1/resources/${kind}/${encodeURIComponent(name)}`, changes);
+export const deleteResource = (key: string, kind: ResourceKind, name: string, id: string) =>
+  call(key, "DELETE", resourcePath(kind, name) + resourceIdentity(id));
+
+export function editResource(key: string, kind: ResourceKind, name: string, id: string, changes: ResourceChanges) {
+  const json = jsonBody(changes);
+  return send(API_URL + resourcePath(kind, name) + resourceIdentity(id), {
+    method: "PATCH",
+    headers: { ...json.headers, ...bearer(key) },
+    body: json.body,
+  }, mapResource);
+}
 
 // only the files sent are replaced, the rest stay as they are
 export function replaceResourceFiles(
   key: string,
   kind: ResourceKind,
   name: string,
+  id: string,
   files: { slot: ResourceSlot; file: File }[],
-): Promise<Result> {
+) {
   const form = new FormData();
   for (const { slot, file } of files) form.append(slotFormField(slot), file);
-  return send(`${API_URL}/v1/resources/${kind}/${encodeURIComponent(name)}/files`, {
+  return send(API_URL + resourcePath(kind, name) + "/files" + resourceIdentity(id), {
     method: "PUT",
     headers: bearer(key),
     body: form,
-  });
+  }, mapResource);
 }
 
 // file errors name the slot the API reports them under
@@ -83,6 +93,8 @@ export function resourceFailure(res: Failure, kind: ResourceKind): string {
       return t("resources.nameTaken", [String(res.params?.name ?? "")]);
     case "error.resource.in_use":
       return t("resources.inUse", [Array.isArray(res.params?.engines) ? res.params.engines.join(", ") : ""]);
+    case "error.resource.changed":
+      return t("resources.changed");
     case "error.resource.unknown_reference":
       return t("resources.unknownReference", [String(res.params?.name ?? "")]);
     case "error.resource.invalid_localization":

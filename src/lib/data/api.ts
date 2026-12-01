@@ -110,10 +110,19 @@ export async function readError(res: Response): Promise<Failure> {
   return { ok: false, error: statusMessage(res.status), code, params: body?.params ?? {} };
 }
 
-export async function send(url: string, init: RequestInit): Promise<Result> {
+export function send(url: string, init: RequestInit): Promise<Result>;
+export function send<T>(url: string, init: RequestInit, decode: (raw: Raw) => T | null): Promise<{ ok: true; data: T } | Failure>;
+export async function send<T>(
+  url: string,
+  init: RequestInit,
+  decode?: (raw: Raw) => T | null,
+): Promise<Result | { ok: true; data: T }> {
   try {
     const res = await apiFetch(fetch, url, init);
-    return res.ok ? { ok: true } : await readError(res);
+    if (!res.ok) return await readError(res);
+    if (!decode) return { ok: true };
+    const data = decode(await res.json());
+    return data === null ? { ok: false, error: statusMessage(0), code: null } : { ok: true, data };
   } catch {
     return { ok: false, error: statusMessage(0), code: null };
   }
@@ -824,7 +833,7 @@ export async function fetchChartSpotlight(fetchFn: Fetch, id: string, sessionKey
 // most nominated first, 10 a page, needs chart.tier
 const isResourceKind = (value: unknown): value is ResourceKind => (RESOURCE_KINDS as readonly unknown[]).includes(value);
 
-function mapResource(r: Raw): Resource | null {
+export function mapResource(r: Raw): Resource | null {
   if (!isResourceKind(r.kind)) return null;
   const thumbnail = r.thumbnail as Raw | null | undefined;
   const files: Record<string, string> = {};
@@ -833,6 +842,7 @@ function mapResource(r: Raw): Resource | null {
     if (typeof url === "string") files[field] = url;
   }
   return {
+    id: str(r.id),
     kind: r.kind,
     name: str(r.name),
     official: !!r.official,
@@ -855,6 +865,11 @@ function mapResource(r: Raw): Resource | null {
 // the official resources Sonolus uses by default, all current ones at once
 export async function fetchOfficialResources(fetchFn: Fetch): Promise<Resource[] | null> {
   const list = await getList(fetchFn, `${API_URL}/v1/resources/official`);
+  return list && list.map(mapResource).filter((resource): resource is Resource => resource !== null);
+}
+
+export async function fetchManagedResources(fetchFn: Fetch, key: string): Promise<Resource[] | null> {
+  const list = await getList(fetchFn, `${API_URL}/v1/resources/official/manage`, auth(key));
   return list && list.map(mapResource).filter((resource): resource is Resource => resource !== null);
 }
 

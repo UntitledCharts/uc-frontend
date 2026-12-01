@@ -183,6 +183,7 @@ export const RESOURCE_KINDS = [...PREVIEW_RESOURCE_KINDS, "background"] as const
 export type ResourceTag = { title: string; icon: string };
 export type ResourceKind = (typeof RESOURCE_KINDS)[number];
 export type Resource = {
+  id: string;
   kind: ResourceKind;
   // Sonolus item name, unique within the kind
   name: string;
