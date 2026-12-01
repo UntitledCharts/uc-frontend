@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { t } from "$lib/i18n.svelte.js";
+  import { i18n, t } from "$lib/i18n.svelte.js";
   import { untrack } from "svelte";
   import Modal from "./modal.svelte";
   import Button from "./button.svelte";
   import { cn } from "$lib/utils.js";
-  import { RESOURCE_KIND_LABELS, RESOURCE_KINDS, type PreviewSelection, type Resource } from "$lib/data/index.js";
+  import { localizedResourceText, RESOURCE_KIND_LABELS, PREVIEW_RESOURCE_KINDS, type PreviewSelection, type Resource } from "$lib/data/index.js";
   import { RiCheckLine, RiImageLine } from "$lib/icons.js";
 
   // the preview's engine, sound effect, skin and particle, chosen together and applied at once
@@ -23,7 +23,7 @@
   } = $props();
 
   const uid = $props.id();
-  const groups = $derived(RESOURCE_KINDS.map((kind) => ({ kind, items: resources.filter((resource) => resource.kind === kind) })));
+  const groups = $derived(PREVIEW_RESOURCE_KINDS.map((kind) => ({ kind, items: resources.filter((resource) => resource.kind === kind) })));
   let draft = $state<PreviewSelection>({ engine: "", effect: "", skin: "", particle: "" });
   $effect.pre(() => {
     if (open) draft = { ...untrack(() => selection) };
@@ -59,8 +59,8 @@
                   <span class="bg-muted text-muted-foreground grid size-10 shrink-0 place-items-center rounded-lg"><RiImageLine class="size-4" /></span>
                 {/if}
                 <span class="min-w-0 flex-1">
-                  <span class="block truncate text-sm font-medium">{resource.title}</span>
-                  {#if resource.subtitle}<span class="text-muted-foreground block truncate text-xs">{resource.subtitle}</span>{/if}
+                  <span class="block truncate text-sm font-medium">{localizedResourceText(resource.title, i18n.lang)}</span>
+                  {#if resource.subtitle}<span class="text-muted-foreground block truncate text-xs">{localizedResourceText(resource.subtitle, i18n.lang)}</span>{/if}
                 </span>
                 {#if chosen}<RiCheckLine class="text-primary size-4 shrink-0" />{/if}
               </label>

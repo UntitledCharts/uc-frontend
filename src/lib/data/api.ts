@@ -844,6 +844,10 @@ function mapResource(r: Raw): Resource | null {
     thumbnail: thumbnail && typeof thumbnail.url === "string" ? thumbnail.url : null,
     files,
     settings: r.settings && typeof r.settings === "object" && !Array.isArray(r.settings) ? (r.settings as Raw) : {},
+    tags: Array.isArray(r.tags)
+      ? r.tags.flatMap((tag) => tag && typeof tag === "object" ? [{ title: str(tag.title), icon: str(tag.icon) }] : [])
+      : [],
+    aliases: strings(r.aliases),
     updated_at: str(r.updated_at),
   };
 }

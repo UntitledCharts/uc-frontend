@@ -3,7 +3,7 @@ import { t } from "$lib/i18n.svelte.js";
 import { formatBytes, formatsLabel, formFailure } from "./uploads.js";
 import { RESOURCE_SLOTS, slotFormField, type ResourceSlot } from "./resources.js";
 import { bearer, editChart, jsonBody, send, type Failure, type Result } from "./api.js";
-import { ADMIN_ONLY_PERMISSIONS, MOD_PERMISSIONS, type ReportStatus, type ResourceKind } from "./types.js";
+import { ADMIN_ONLY_PERMISSIONS, MOD_PERMISSIONS, type ReportStatus, type ResourceKind, type ResourceTag } from "./types.js";
 import type { Severity } from "./notifications.js";
 
 // Chart and account actions for the owner and for staff. Every call carries the signed-in user's own
@@ -31,7 +31,25 @@ export function staffFailure(res: Failure): string {
 }
 
 // an official resource's credit can change too, a blank one clears it
-export type ResourceChanges = Partial<Record<"title" | "subtitle" | "description" | "author", string>>;
+export type ResourceChanges = Partial<Record<"name" | "title" | "subtitle" | "description" | "author", string>> & {
+  settings?: Record<string, unknown>;
+  tags?: ResourceTag[];
+};
+
+export function createOfficialResource(
+  key: string,
+  kind: Exclude<ResourceKind, "engine">,
+  data: ResourceChanges,
+  files: { slot: ResourceSlot; file: File }[],
+): Promise<Result> {
+  const form = new FormData();
+  form.set("data", JSON.stringify(data));
+  for (const { slot, file } of files) form.append(slotFormField(slot), file);
+  return send(`${API_URL}/v1/resources/official/${kind}`, { method: "POST", headers: bearer(key), body: form });
+}
+
+export const deleteResource = (key: string, kind: ResourceKind, name: string) =>
+  call(key, "DELETE", `/v1/resources/${kind}/${encodeURIComponent(name)}`);
 
 export const editResource = (key: string, kind: ResourceKind, name: string, changes: ResourceChanges) =>
   call(key, "PATCH", `/v1/resources/${kind}/${encodeURIComponent(name)}`, changes);
@@ -60,6 +78,22 @@ export function resourceFailure(res: Failure, kind: ResourceKind): string {
     return t("files.wrongType", [t(`resources.slots.${slot.name}`), formatsLabel(slot.kind)]);
   if (slot && res.code === "error.file.too_large")
     return t("upload.fileTooLarge", [t(`resources.slots.${slot.name}`), formatBytes(Number(res.params?.limit))]);
+  switch (res.code) {
+    case "error.resource.name_taken":
+      return t("resources.nameTaken", [String(res.params?.name ?? "")]);
+    case "error.resource.in_use":
+      return t("resources.inUse", [Array.isArray(res.params?.engines) ? res.params.engines.join(", ") : ""]);
+    case "error.resource.unknown_reference":
+      return t("resources.unknownReference", [String(res.params?.name ?? "")]);
+    case "error.resource.invalid_localization":
+      return t("resources.invalidLocalization");
+    case "error.resource.invalid_tag":
+      return t("resources.invalidTag");
+    case "error.resource.invalid_settings":
+      return t("resources.invalidSettings");
+    case "error.resource.outdated_engine":
+      return t("resources.outdatedEngine");
+  }
   return staffFailure(res);
 }
 

@@ -178,7 +178,9 @@ export const SPOTLIGHT_TIER = 2;
 export const STAFF_PICK_TIERS = `${STAFF_PICK_TIER},${SPOTLIGHT_TIER}`;
 
 // in the order the official resources tabs list them
-export const RESOURCE_KINDS = ["engine", "effect", "skin", "particle"] as const;
+export const PREVIEW_RESOURCE_KINDS = ["engine", "effect", "skin", "particle"] as const;
+export const RESOURCE_KINDS = [...PREVIEW_RESOURCE_KINDS, "background"] as const;
+export type ResourceTag = { title: string; icon: string };
 export type ResourceKind = (typeof RESOURCE_KINDS)[number];
 export type Resource = {
   kind: ResourceKind;
@@ -197,6 +199,8 @@ export type Resource = {
   files: Record<string, string>;
   // kind-specific, an engine's names the skin, effect and particle it defaults to
   settings: Record<string, unknown>;
+  tags: ResourceTag[];
+  aliases: string[];
   updated_at: string;
 };
 export const isStaffPick = (chart: Pick<Chart, "chart_tier">): boolean => chart.chart_tier >= STAFF_PICK_TIER;

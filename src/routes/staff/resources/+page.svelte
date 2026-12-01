@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { t } from "$lib/i18n.svelte.js";
+  import { i18n, t } from "$lib/i18n.svelte.js";
+  import Button from "$lib/components/button.svelte";
   import Seo from "$lib/components/seo.svelte";
   import StaffSection from "$lib/components/staff-section.svelte";
   import StaffTabs from "$lib/components/staff-tabs.svelte";
@@ -7,7 +8,9 @@
   import { replaceState } from "$app/navigation";
   import { session } from "$lib/state/session.svelte";
   import {
+    defaultEngine,
     fetchOfficialResources,
+    localizedResourceText,
     fullDate,
     relativeTime,
     RESOURCE_KIND_LABELS,
@@ -35,6 +38,7 @@
   let resources = $state<Resource[]>([]);
   let loading = $state(true);
   let failed = $state(false);
+  const defaultName = $derived(defaultEngine(resources)?.name);
   const shown = $derived(resources.filter((resource) => resource.kind === tab));
 
   async function load() {
@@ -59,6 +63,11 @@
     hint={t("staff.officialResourcesHint")}
     list={{ loading, failed, empty: !shown.length, emptyText: t("staff.officialResourcesEmpty"), retry: load }}
   >
+    {#snippet actions()}
+      {#if tab !== "engine"}
+        <Button href={`/staff/resources/new?kind=${tab}`} size="sm" class="rounded-full">{t("resources.add")}</Button>
+      {/if}
+    {/snippet}
     {#snippet tabs()}
       <StaffTabs bind:value={tab} tabs={tabList} label={t("staff.officialResources")} />
     {/snippet}
@@ -77,11 +86,21 @@
               </div>
             {/if}
             <div class="min-w-0 flex-1 space-y-0.5">
-              <p class="truncate text-[15px] font-bold group-hover:underline">{resource.title}</p>
-              {#if resource.subtitle}<p class="text-muted-foreground truncate text-xs">{resource.subtitle}</p>{/if}
+              <div class="flex items-center gap-2">
+                <p class="truncate text-[15px] font-bold group-hover:underline">{localizedResourceText(resource.title, i18n.lang)}</p>
+                {#if resource.kind === "engine" && resource.name === defaultName}
+                  <span class="bg-primary/10 text-primary shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold">{t("resources.defaultBadge")}</span>
+                {/if}
+              </div>
+              {#if resource.subtitle}<p class="text-muted-foreground truncate text-xs">{localizedResourceText(resource.subtitle, i18n.lang)}</p>{/if}
               <p class="text-muted-foreground truncate text-xs">
-                <span class="text-accent font-bold">{resource.author}</span> · <span class="font-mono">{resource.name}</span>
+                <span class="text-accent font-bold">{localizedResourceText(resource.author, i18n.lang)}</span> · <span class="font-mono">{resource.name}</span>
               </p>
+              {#if resource.tags.some((tag) => tag.title)}
+                <p class="text-muted-foreground truncate text-xs">
+                  {resource.tags.filter((tag) => tag.title).map((tag) => localizedResourceText(tag.title, i18n.lang)).join(" · ")}
+                </p>
+              {/if}
             </div>
             <span class="text-muted-foreground shrink-0 text-xs" title={fullDate(resource.updated_at)}>{relativeTime(resource.updated_at)}</span>
             <RiArrowRightSLine class="text-muted-foreground size-4 shrink-0" />
