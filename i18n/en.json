@@ -1020,6 +1020,7 @@
     "changed": "This resource was replaced. Reload the page before trying again.",
     "saveUnavailable": "The deployed backend does not support this resource action.",
     "savedReload": "The resource was saved. Reload to see its latest details.",
+    "saveUnconfirmed": "The save could not be confirmed. Reload the resource and verify your changes before retrying.",
     "reload": "Reload resource",
     "nameTaken": "The name {1} is already in use.",
     "inUse": "Change the defaults of these engines before deleting this resource: {1}.",
@@ -1029,6 +1030,7 @@
     "invalidSettings": "Check the engine’s default resource settings.",
     "outdatedEngine": "Upload current engine files before making this the server default.",
     "outdatedBadge": "File upgrade needed",
+    "upgradeFiles": "Upload all required files except the thumbnail in one save to update the Sonolus version.",
     "currentFile": "Current file",
     "noFile": "No file uploaded",
     "slots": {

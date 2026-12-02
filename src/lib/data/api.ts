@@ -110,19 +110,10 @@ export async function readError(res: Response): Promise<Failure> {
   return { ok: false, error: statusMessage(res.status), code, params: body?.params ?? {} };
 }
 
-export function send(url: string, init: RequestInit): Promise<Result>;
-export function send<T>(url: string, init: RequestInit, decode: (raw: Raw) => T | null): Promise<{ ok: true; data: T | null } | Failure>;
-export async function send<T>(
-  url: string,
-  init: RequestInit,
-  decode?: (raw: Raw) => T | null,
-): Promise<Result | { ok: true; data: T | null }> {
+export async function send(url: string, init: RequestInit): Promise<Result> {
   try {
     const res = await apiFetch(fetch, url, init);
-    if (!res.ok) return await readError(res);
-    if (!decode) return { ok: true };
-    const data = await res.json().then(decode).catch(() => null);
-    return { ok: true, data };
+    return res.ok ? { ok: true } : await readError(res);
   } catch {
     return { ok: false, error: statusMessage(0), code: null };
   }

@@ -105,7 +105,7 @@
   const localeEntries = $derived(localizedSkins.map(({ locale, skin }, index) => [
     initialLocales.some(([key]) => key === locale) ? locale : localeCodes[index],
     skin,
-  ]).sort());
+  ] as const).sort());
   const localesChanged = $derived(JSON.stringify(localeEntries) !== JSON.stringify(initialLocales));
   const duplicateLocale = $derived(localesChanged && new Set(localeCodes).size !== localeCodes.length);
   const invalidLocale = $derived(localesChanged && localizedSkins.some(({ locale }, index) =>
@@ -123,7 +123,14 @@
       for (const field of DEFAULT_FIELDS) {
         if (defaults[field] !== defaultValue(resource, field)) settings[field] = defaults[field];
       }
-      if (localesChanged) settings.skin_locales = Object.fromEntries(localeEntries);
+      if (localesChanged) {
+        const before = new Map(initialLocales);
+        const edited = new Map(localeEntries);
+        const localeChanges = new Map<string, string | null>();
+        for (const [locale, skin] of edited) if (before.get(locale) !== skin) localeChanges.set(locale, skin);
+        for (const locale of before.keys()) if (!edited.has(locale)) localeChanges.set(locale, null);
+        out.skin_locale_changes = Object.fromEntries(localeChanges);
+      }
       if (isDefault !== (resource.settings.is_default === true)) settings.is_default = isDefault;
       if (Object.keys(settings).length) out.settings = settings;
     }
@@ -134,6 +141,7 @@
     const file = files[slot.name];
     return file ? [{ slot, file }] : [];
   }));
+  const hasUpgradeFiles = $derived(slots.every((slot) => slot.optional || slot.name === "thumbnail" || files[slot.name]));
   const ready = $derived(name ? Object.keys(changes).length > 0 || picked.length > 0 : slots.every((slot) => slot.optional || files[slot.name]));
 
   async function save(event: SubmitEvent) {
@@ -163,7 +171,12 @@
     busy = false;
     if (!active) return;
     if (!result.ok) {
-      message = { ok: false, text: resourceFailure(result, kind) };
+      if ("uncertain" in result) {
+        refreshName = result.name;
+        message = { ok: false, text: t("resources.saveUnconfirmed") };
+      } else {
+        message = { ok: false, text: resourceFailure(result, kind) };
+      }
       return;
     }
     if (!result.data) {
@@ -262,7 +275,7 @@
           <StaffSection title={t("resources.engineDefaults")}>
             {#if catalog}
               <label class="flex items-center gap-2 text-sm font-medium">
-                <input type="checkbox" class="checkbox checkbox-sm" bind:checked={isDefault} disabled={resource?.outdated} />
+                <input type="checkbox" class="checkbox checkbox-sm" bind:checked={isDefault} disabled={resource?.outdated && !hasUpgradeFiles} />
                 {t("resources.defaultEngine")}
               </label>
               <div class="grid gap-4 sm:grid-cols-2">
@@ -328,6 +341,9 @@
         </StaffSection>
 
         <StaffSection title={t("generic.files")}>
+          {#if resource?.outdated}
+            <p class="text-muted-foreground mb-3 text-sm">{t("resources.upgradeFiles")}</p>
+          {/if}
           <div class="grid gap-4 sm:grid-cols-2">
             {#each slots as slot (slot.name)}
               {@const stored = slot.name === "thumbnail" ? resource?.thumbnail : resource?.files[slot.name]}

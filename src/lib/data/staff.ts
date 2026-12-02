@@ -2,8 +2,8 @@ import { API_URL } from "$lib/config.js";
 import { t } from "$lib/i18n.svelte.js";
 import { formatBytes, formatsLabel, formFailure } from "./uploads.js";
 import { RESOURCE_SLOTS, slotFormField, type ResourceSlot } from "./resources.js";
-import { bearer, editChart, fetchResource, jsonBody, mapResource, send, type Failure, type Result } from "./api.js";
-import { ADMIN_ONLY_PERMISSIONS, MOD_PERMISSIONS, type ReportStatus, type ResourceKind, type ResourceTag } from "./types.js";
+import { apiFetch, bearer, editChart, fetchResource, jsonBody, mapResource, readError, send, type Failure, type Result } from "./api.js";
+import { ADMIN_ONLY_PERMISSIONS, MOD_PERMISSIONS, type ReportStatus, type Resource, type ResourceKind, type ResourceTag } from "./types.js";
 import type { Severity } from "./notifications.js";
 
 // Chart and account actions for the owner and for staff. Every call carries the signed-in user's own
@@ -33,6 +33,7 @@ export function staffFailure(res: Failure): string {
 // an official resource's credit can change too, a blank one clears it
 export type ResourceChanges = Partial<Record<"name" | "title" | "subtitle" | "description" | "author", string>> & {
   settings?: Record<string, unknown>;
+  skin_locale_changes?: Record<string, string | null>;
   tags?: ResourceTag[];
 };
 
@@ -70,22 +71,29 @@ export async function saveResource(
   id: string,
   changes: ResourceChanges,
   files: { slot: ResourceSlot; file: File }[],
-) {
-  const result = await send(API_URL + resourcePath(kind, name) + "/save" + resourceIdentity(id), {
+): Promise<Failure | { ok: true; data: Resource | null } | { ok: false; uncertain: true; name: string }> {
+  const response = await apiFetch(fetch, API_URL + resourcePath(kind, name) + "/save" + resourceIdentity(id), {
     method: "PATCH",
     headers: bearer(key),
     body: resourceForm(changes, files),
-  }, (body) => {
-    if (body?.id !== id || body.kind !== kind || body.official !== true) return null;
-    if (typeof body.name !== "string" || typeof body.title !== "string" || !body.settings || !Array.isArray(body.tags)) return null;
-    return mapResource(body);
-  });
-  if (!result.ok || result.data) return result;
+  }).catch(() => null);
+  if (response && !response.ok && response.status < 500) return readError(response);
+  if (response?.ok) {
+    const body = await response.json().catch(() => null);
+    if (
+      body?.id === id && body.kind === kind && body.official === true &&
+      typeof body.name === "string" && typeof body.title === "string" &&
+      body.settings && typeof body.settings === "object" && !Array.isArray(body.settings) &&
+      Array.isArray(body.tags)
+    ) return { ok: true, data: mapResource(body) };
+  }
 
-  // A successful write is still committed even if the response can't populate the editor.
+  // After a rename the previous name still resolves, so look it up and verify its identity.
   const withoutCache: typeof fetch = (input, init) => fetch(input, { ...init, cache: "no-store" });
-  const fresh = await fetchResource(withoutCache, kind, changes.name ?? name);
-  return { ok: true as const, data: fresh?.official && fresh.id === id ? fresh : null };
+  const fresh = await fetchResource(withoutCache, kind, name);
+  const matching = fresh?.official && fresh.id === id ? fresh : null;
+  if (!response?.ok) return { ok: false, uncertain: true, name: matching?.name ?? name };
+  return { ok: true, data: matching };
 }
 
 // file errors name the slot the API reports them under
