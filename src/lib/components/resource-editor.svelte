@@ -14,6 +14,7 @@
     normalizeResourceLocale,
     resourceFailure,
     saveResource,
+    staffResourceHref,
     RESOURCE_KIND_LABELS,
     RESOURCE_SLOTS,
     type Resource,
@@ -29,7 +30,7 @@
   import Seo from "./seo.svelte";
   import StaffSection from "./staff-section.svelte";
 
-  let { kind, name }: { kind: ResourceKind; name?: string } = $props();
+  let { kind, name, expectedId }: { kind: ResourceKind; name?: string; expectedId?: string } = $props();
 
   const TEXT_FIELDS = ["title", "subtitle", "description", "author"] as const;
   const DEFAULT_FIELDS = ["skin", "effect", "particle", "background"] as const;
@@ -44,7 +45,6 @@
   const limits = $derived(page.data.limits);
   const backHref = $derived(kind === "engine" ? "/staff/resources" : `/staff/resources?tab=${kind}`);
   const slots = $derived(RESOURCE_SLOTS[kind]);
-  const itemHref = (itemName: string) => `/staff/resources/${kind}/${encodeURIComponent(itemName)}`;
 
   let resource = $state<Resource | null>(null);
   let catalog = $state<Resource[] | null>(null);
@@ -60,10 +60,15 @@
   let showDelete = $state(false);
   let deleteTarget = $state<Resource | null>(null);
   let message = $state<{ ok: boolean; text: string } | null>(null);
-  let refreshName = $state<string | null>(null);
+  let recovery = $state<{ href: string; label: string } | null>(null);
+  const readOnly = $derived(resource !== null && !resource.id);
   let active = true;
   onDestroy(() => { active = false; });
   const stillEditing = () => active && !navigating.to;
+  function checkCatalog(text: string, ok = false) {
+    message = { ok, text };
+    recovery = { href: backHref, label: "resources.checkCatalog" };
+  }
 
   function defaultValue(found: Resource, field: typeof DEFAULT_FIELDS[number]): string {
     const value = found.settings[field];
@@ -88,7 +93,7 @@
     if (!name) return;
     loading = true;
     const [found, all] = await Promise.all([
-      fetchResource(fetch, kind, name),
+      fetchResource(fetch, kind, name, expectedId),
       kind === "engine" ? fetchOfficialResources(fetch) : Promise.resolve(null),
     ]);
     if (found?.official) use(found);
@@ -147,32 +152,36 @@
   async function save(event: SubmitEvent) {
     event.preventDefault();
     const key = session.sessionKey;
-    if (!key || busy || refreshName || !ready || duplicateLocale || invalidLocale || invalidTags) return;
+    if (!key || busy || recovery || readOnly || !ready || duplicateLocale || invalidLocale || invalidTags) return;
     busy = true;
     message = null;
     const current = resource;
-    const submittedName = itemName;
     if (!current) {
-      if (kind !== "engine") {
-        const result = await createOfficialResource(key, kind, changes, picked);
-        if (result.ok && stillEditing()) await goto(itemHref(submittedName), { replaceState: true });
-        if (!result.ok) message = { ok: false, text: resourceFailure(result, kind) };
+      if (kind === "engine" || name) {
+        busy = false;
+        return;
       }
+      const result = await createOfficialResource(key, kind, changes, picked);
       busy = false;
+      if (!stillEditing()) return;
+      if (result.ok) {
+        if (result.data) {
+          await goto(staffResourceHref(kind, result.data.name, result.data.id), { replaceState: true });
+        } else checkCatalog(t("generic.saved"), true);
+      } else if ("uncertain" in result) checkCatalog(t("resources.createUnconfirmed"));
+      else message = { ok: false, text: resourceFailure(result, kind) };
       return;
     }
 
-    if (!current.id) {
-      busy = false;
-      message = { ok: false, text: t("resources.saveUnavailable") };
-      return;
-    }
     const result = await saveResource(key, kind, current.name, current.id, changes, picked);
     busy = false;
     if (!active) return;
     if (!result.ok) {
       if ("uncertain" in result) {
-        refreshName = result.name;
+        recovery = {
+          href: staffResourceHref(kind, result.resource?.name ?? current.name, current.id),
+          label: "resources.reload",
+        };
         message = { ok: false, text: t("resources.saveUnconfirmed") };
       } else {
         message = { ok: false, text: resourceFailure(result, kind) };
@@ -180,7 +189,10 @@
       return;
     }
     if (!result.data) {
-      refreshName = submittedName;
+      recovery = {
+        href: staffResourceHref(kind, current.name, current.id),
+        label: "resources.reload",
+      };
       files = {};
       message = { ok: true, text: t("resources.savedReload") };
       return;
@@ -188,16 +200,22 @@
     use(result.data);
     message = { ok: true, text: t("generic.saved") };
     if (stillEditing() && name !== result.data.name) {
-      await goto(itemHref(result.data.name), { replaceState: true, noScroll: true });
+      await goto(staffResourceHref(kind, result.data.name, result.data.id), { replaceState: true, noScroll: true });
     }
   }
 
   async function remove(): Promise<string | null> {
     const key = session.sessionKey;
     const target = deleteTarget;
-    if (!key || refreshName || !target?.id || kind === "engine") return t("generic.error");
+    if (!key || busy || recovery || !target?.id || kind === "engine") return t("generic.error");
+    busy = true;
     const result = await deleteResource(key, kind, target.name, target.id);
-    if (!result.ok) return resourceFailure(result, kind);
+    busy = false;
+    if (!result.ok) {
+      if (!("uncertain" in result)) return resourceFailure(result, kind);
+      if (active) checkCatalog(t("resources.deleteUnconfirmed"));
+      return null;
+    }
     if (stillEditing()) await goto(backHref, { replaceState: true });
     return null;
   }
@@ -231,12 +249,15 @@
     </div>
   {:else if name && !resource}
     <div class="text-muted-foreground flex flex-col items-center gap-3 rounded-2xl border border-dashed py-10 text-center text-sm">
-      <p>{t("generic.error")}</p>
+      <p>{t(expectedId ? "resources.identityUnavailable" : "generic.error")}</p>
       <Button type="button" size="sm" variant="outline" class="rounded-full" onclick={load}>{t("generic.tryAgain")}</Button>
     </div>
   {:else}
+    {#if readOnly}
+      <p role="status" class="text-muted-foreground text-sm">{t("resources.readOnlyCatalog")}</p>
+    {/if}
     <form onsubmit={save} class="space-y-4">
-      <fieldset disabled={busy || !!refreshName} class="min-w-0 space-y-4">
+      <fieldset disabled={busy || !!recovery || readOnly} class="min-w-0 space-y-4">
         <StaffSection
           title={resource ? localizedResourceText(resource.title, i18n.lang) : t("resources.add")}
           icon={RiStackLine}
@@ -362,17 +383,17 @@
       </fieldset>
 
       <div class="flex flex-wrap items-center justify-end gap-3">
-        {#if resource && kind !== "engine"}
-          <Button variant="destructive" class="mr-auto rounded-full" disabled={busy || !!refreshName} onclick={() => { deleteTarget = resource; showDelete = true; }}>
+        {#if !readOnly && resource && kind !== "engine"}
+          <Button variant="destructive" class="mr-auto rounded-full" disabled={busy || !!recovery} onclick={() => { deleteTarget = resource; showDelete = true; }}>
             {t("generic.delete")}
           </Button>
         {/if}
         {#if message}
           <p aria-live="polite" class={cn("text-sm", message.ok ? "text-muted-foreground" : "text-rose-600 dark:text-rose-400")}>{message.text}</p>
         {/if}
-        {#if refreshName}
-          <Button href={itemHref(refreshName)} data-sveltekit-reload class="rounded-full">{t("resources.reload")}</Button>
-        {:else}
+        {#if recovery}
+          <Button href={recovery.href} data-sveltekit-reload class="rounded-full">{t(recovery.label)}</Button>
+        {:else if !readOnly}
           <Button type="submit" disabled={!ready || busy || duplicateLocale || invalidLocale || invalidTags} class="rounded-full">
             {t(name ? "generic.save" : "resources.add")}
           </Button>
@@ -380,7 +401,7 @@
       </div>
     </form>
 
-    {#if resource && kind !== "engine"}
+    {#if !readOnly && resource && kind !== "engine"}
       <ConfirmDialog
         bind:open={showDelete}
         title={t("generic.delete")}

@@ -47,22 +47,50 @@ function resourceForm(
   return form;
 }
 
-export function createOfficialResource(
+type UnconfirmedResourceWrite = { ok: false; uncertain: true };
+type SavedResource = { ok: true; data: Resource | null };
+
+async function resourceWrite(
+  url: string,
+  init: RequestInit,
+): Promise<Failure | UnconfirmedResourceWrite | { ok: true; response: Response }> {
+  const response = await apiFetch(fetch, url, init).catch(() => null);
+  if (!response || response.status >= 500) return { ok: false, uncertain: true };
+  return response.ok ? { ok: true, response } : readError(response);
+}
+
+async function readSavedResource(response: Response, kind: ResourceKind, id?: string): Promise<Resource | null> {
+  const body = await response.json().catch(() => null);
+  if (
+    !body || typeof body.id !== "string" || !body.id || (id && body.id !== id) ||
+    body.kind !== kind || body.official !== true ||
+    typeof body.name !== "string" || typeof body.title !== "string" ||
+    !body.settings || typeof body.settings !== "object" || Array.isArray(body.settings) ||
+    !Array.isArray(body.tags)
+  ) return null;
+  return mapResource(body);
+}
+
+export async function createOfficialResource(
   key: string,
   kind: Exclude<ResourceKind, "engine">,
   data: ResourceChanges,
   files: { slot: ResourceSlot; file: File }[],
-): Promise<Result> {
-  return send(`${API_URL}/v1/resources/official/${kind}`, {
+): Promise<Failure | UnconfirmedResourceWrite | SavedResource> {
+  const result = await resourceWrite(`${API_URL}/v1/resources/official/${kind}`, {
     method: "POST", headers: bearer(key), body: resourceForm(data, files),
   });
+  return result.ok ? { ok: true, data: await readSavedResource(result.response, kind) } : result;
 }
 
 const resourcePath = (kind: ResourceKind, name: string) => `/v1/resources/${kind}/${encodeURIComponent(name)}`;
 const resourceIdentity = (id: string) => `?expected_id=${encodeURIComponent(id)}`;
 
 export const deleteResource = (key: string, kind: ResourceKind, name: string, id: string) =>
-  call(key, "DELETE", resourcePath(kind, name) + resourceIdentity(id));
+  resourceWrite(API_URL + resourcePath(kind, name) + resourceIdentity(id), {
+    method: "DELETE",
+    headers: bearer(key),
+  });
 
 export async function saveResource(
   key: string,
@@ -71,29 +99,26 @@ export async function saveResource(
   id: string,
   changes: ResourceChanges,
   files: { slot: ResourceSlot; file: File }[],
-): Promise<Failure | { ok: true; data: Resource | null } | { ok: false; uncertain: true; name: string }> {
-  const response = await apiFetch(fetch, API_URL + resourcePath(kind, name) + "/save" + resourceIdentity(id), {
+): Promise<Failure | SavedResource | (UnconfirmedResourceWrite & { resource: Resource | null })> {
+  const result = await resourceWrite(API_URL + resourcePath(kind, name) + "/save" + resourceIdentity(id), {
     method: "PATCH",
     headers: bearer(key),
     body: resourceForm(changes, files),
-  }).catch(() => null);
-  if (response && !response.ok && response.status < 500) return readError(response);
-  if (response?.ok) {
-    const body = await response.json().catch(() => null);
-    if (
-      body?.id === id && body.kind === kind && body.official === true &&
-      typeof body.name === "string" && typeof body.title === "string" &&
-      body.settings && typeof body.settings === "object" && !Array.isArray(body.settings) &&
-      Array.isArray(body.tags)
-    ) return { ok: true, data: mapResource(body) };
+  });
+  if (!result.ok && !("uncertain" in result)) return result;
+  if (result.ok) {
+    const data = await readSavedResource(result.response, kind, id);
+    if (data) return { ok: true, data };
   }
 
   // After a rename the previous name still resolves, so look it up and verify its identity.
   const withoutCache: typeof fetch = (input, init) => fetch(input, { ...init, cache: "no-store" });
-  const fresh = await fetchResource(withoutCache, kind, name);
-  const matching = fresh?.official && fresh.id === id ? fresh : null;
-  if (!response?.ok) return { ok: false, uncertain: true, name: matching?.name ?? name };
-  return { ok: true, data: matching };
+  let found = await fetchResource(withoutCache, kind, name, id);
+  if (!found && changes.name && changes.name !== name) {
+    found = await fetchResource(withoutCache, kind, changes.name, id);
+  }
+  const matching = found?.official ? found : null;
+  return result.ok ? { ok: true, data: matching } : { ...result, resource: matching };
 }
 
 // file errors name the slot the API reports them under

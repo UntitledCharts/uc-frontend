@@ -9,6 +9,11 @@ export const RESOURCE_KIND_LABELS: Record<ResourceKind, string> = {
   background: "resources.backgrounds",
 };
 
+export function staffResourceHref(kind: ResourceKind, name: string, id?: string): string {
+  const path = `/staff/resources/${kind}/${encodeURIComponent(name)}`;
+  return id ? `${path}?resourceId=${encodeURIComponent(id)}` : path;
+}
+
 // name is the Sonolus item field and the key in a resource's files, field the one the API reports errors under
 export type ResourceSlot = { name: string; field: string; kind: FileKind; optional?: boolean };
 

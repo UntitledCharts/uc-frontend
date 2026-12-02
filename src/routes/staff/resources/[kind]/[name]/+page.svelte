@@ -5,10 +5,11 @@
 
   const kind = $derived(RESOURCE_KINDS.find((candidate) => candidate === page.params.kind));
   const name = $derived(page.params.name);
+  const expectedId = $derived(page.url.searchParams.get("resourceId") || undefined);
 </script>
 
 {#if kind && name}
-  {#key `${kind}/${name}`}
-    <ResourceEditor {kind} {name} />
+  {#key `${kind}/${name}/${expectedId ?? ""}`}
+    <ResourceEditor {kind} {name} {expectedId} />
   {/key}
 {/if}

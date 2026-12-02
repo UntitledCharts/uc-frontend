@@ -13,6 +13,7 @@
     localizedResourceText,
     fullDate,
     relativeTime,
+    staffResourceHref,
     RESOURCE_KIND_LABELS,
     RESOURCE_KINDS,
     type Resource,
@@ -38,6 +39,7 @@
   let resources = $state<Resource[]>([]);
   let loading = $state(true);
   let failed = $state(false);
+  let readOnly = $state(false);
   const defaultName = $derived(defaultEngine(resources.filter((resource) => !resource.outdated))?.name);
   const shown = $derived(resources.filter((resource) => resource.kind === tab));
 
@@ -46,10 +48,12 @@
     if (!key) return;
     loading = true;
     failed = false;
-    const list = await fetchManagedResources(fetch, key);
+    const result = await fetchManagedResources(fetch, key);
     loading = false;
-    if (list) resources = list;
-    else failed = true;
+    if (result) {
+      resources = result.items;
+      readOnly = result.readOnly;
+    } else failed = true;
   }
   $effect(() => {
     if (canView) load();
@@ -66,18 +70,21 @@
     list={{ loading, failed, empty: !shown.length, emptyText: t("staff.officialResourcesEmpty"), retry: load }}
   >
     {#snippet actions()}
-      {#if tab !== "engine"}
+      {#if tab !== "engine" && !loading && !failed && !readOnly}
         <Button href={`/staff/resources/new?kind=${tab}`} size="sm" class="rounded-full">{t("resources.add")}</Button>
       {/if}
     {/snippet}
     {#snippet tabs()}
       <StaffTabs bind:value={tab} tabs={tabList} label={t("staff.officialResources")} />
     {/snippet}
+    {#if readOnly}
+      <p role="status" class="text-muted-foreground mb-3 text-sm">{t("resources.readOnlyCatalog")}</p>
+    {/if}
     <ul class="grid gap-2.5 md:grid-cols-2">
       {#each shown as resource (resource.name)}
         <li>
           <a
-            href={`/staff/resources/${resource.kind}/${encodeURIComponent(resource.name)}`}
+            href={staffResourceHref(resource.kind, resource.name, resource.id)}
             class="bg-card hover:border-foreground/30 group flex items-center gap-3 rounded-2xl border p-2 pr-3 transition-colors sm:pr-4"
           >
             {#if resource.thumbnail}
