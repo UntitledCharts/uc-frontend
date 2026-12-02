@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { goto, replaceState } from "$app/navigation";
+  import { goto } from "$app/navigation";
   import { onDestroy } from "svelte";
   import { navigating, page } from "$app/state";
   import { i18n, t } from "$lib/i18n.svelte.js";
@@ -8,20 +8,18 @@
   import {
     createOfficialResource,
     deleteResource,
-    editResource,
     fetchOfficialResources,
     fetchResource,
     localizedResourceText,
     normalizeResourceLocale,
-    replaceResourceFiles,
     resourceFailure,
+    saveResource,
     RESOURCE_KIND_LABELS,
     RESOURCE_SLOTS,
     type Resource,
     type ResourceChanges,
     type ResourceKind,
     type ResourceTag,
-    type Result,
   } from "$lib/data/index.js";
   import { RiArrowLeftLine, RiStackLine } from "$lib/icons.js";
   import Button from "./button.svelte";
@@ -62,6 +60,7 @@
   let showDelete = $state(false);
   let deleteTarget = $state<Resource | null>(null);
   let message = $state<{ ok: boolean; text: string } | null>(null);
+  let refreshName = $state<string | null>(null);
   let active = true;
   onDestroy(() => { active = false; });
   const stillEditing = () => active && !navigating.to;
@@ -71,7 +70,7 @@
     return typeof value === "string" ? value : field === "background" ? BUILTIN_BACKGROUND : "";
   }
 
-  function use(found: Resource, preserveFiles = false) {
+  function use(found: Resource) {
     resource = found;
     itemName = found.name;
     values = { title: found.title, subtitle: found.subtitle, description: found.description, author: found.author };
@@ -82,7 +81,7 @@
     localizedSkins = locales && typeof locales === "object"
       ? Object.entries(locales).map(([locale, skin]) => ({ locale, skin: String(skin) }))
       : [];
-    if (!preserveFiles) files = {};
+    files = {};
   }
 
   async function load() {
@@ -140,7 +139,7 @@
   async function save(event: SubmitEvent) {
     event.preventDefault();
     const key = session.sessionKey;
-    if (!key || busy || !ready || duplicateLocale || invalidLocale || invalidTags) return;
+    if (!key || busy || refreshName || !ready || duplicateLocale || invalidLocale || invalidTags) return;
     busy = true;
     message = null;
     const current = resource;
@@ -155,38 +154,35 @@
       return;
     }
 
-    let result: Result = { ok: true };
-    let saved = current;
-    if (Object.keys(changes).length) {
-      const edited = await editResource(key, kind, current.name, current.id, changes);
-      result = edited;
-      if (edited.ok) {
-        saved = edited.data;
-        if (active) use(saved, true);
-      }
+    if (!current.id) {
+      busy = false;
+      message = { ok: false, text: t("resources.saveUnavailable") };
+      return;
     }
-    if (result.ok && picked.length) {
-      const uploaded = await replaceResourceFiles(key, kind, saved.name, saved.id, picked);
-      result = uploaded;
-      if (uploaded.ok) {
-        saved = uploaded.data;
-        if (active) use(saved);
-      }
-    }
-    if (stillEditing() && name !== saved.name) {
-      if (result.ok) await goto(itemHref(saved.name), { replaceState: true, noScroll: true });
-      // Keep the selected files in this editor so the failed upload can be retried.
-      else if (current.name !== saved.name) replaceState(itemHref(saved.name), page.state);
-    }
-
+    const result = await saveResource(key, kind, current.name, current.id, changes, picked);
     busy = false;
-    message = result.ok ? { ok: true, text: t("generic.saved") } : { ok: false, text: resourceFailure(result, kind) };
+    if (!active) return;
+    if (!result.ok) {
+      message = { ok: false, text: resourceFailure(result, kind) };
+      return;
+    }
+    if (!result.data) {
+      refreshName = submittedName;
+      files = {};
+      message = { ok: true, text: t("resources.savedReload") };
+      return;
+    }
+    use(result.data);
+    message = { ok: true, text: t("generic.saved") };
+    if (stillEditing() && name !== result.data.name) {
+      await goto(itemHref(result.data.name), { replaceState: true, noScroll: true });
+    }
   }
 
   async function remove(): Promise<string | null> {
     const key = session.sessionKey;
     const target = deleteTarget;
-    if (!key || !target?.id || kind === "engine") return t("generic.error");
+    if (!key || refreshName || !target?.id || kind === "engine") return t("generic.error");
     const result = await deleteResource(key, kind, target.name, target.id);
     if (!result.ok) return resourceFailure(result, kind);
     if (stillEditing()) await goto(backHref, { replaceState: true });
@@ -227,7 +223,7 @@
     </div>
   {:else}
     <form onsubmit={save} class="space-y-4">
-      <fieldset disabled={busy} class="min-w-0 space-y-4">
+      <fieldset disabled={busy || !!refreshName} class="min-w-0 space-y-4">
         <StaffSection
           title={resource ? localizedResourceText(resource.title, i18n.lang) : t("resources.add")}
           icon={RiStackLine}
@@ -351,16 +347,20 @@
 
       <div class="flex flex-wrap items-center justify-end gap-3">
         {#if resource && kind !== "engine"}
-          <Button variant="destructive" class="mr-auto rounded-full" disabled={busy} onclick={() => { deleteTarget = resource; showDelete = true; }}>
+          <Button variant="destructive" class="mr-auto rounded-full" disabled={busy || !!refreshName} onclick={() => { deleteTarget = resource; showDelete = true; }}>
             {t("generic.delete")}
           </Button>
         {/if}
         {#if message}
           <p aria-live="polite" class={cn("text-sm", message.ok ? "text-muted-foreground" : "text-rose-600 dark:text-rose-400")}>{message.text}</p>
         {/if}
-        <Button type="submit" disabled={!ready || busy || duplicateLocale || invalidLocale || invalidTags} class="rounded-full">
-          {t(name ? "generic.save" : "resources.add")}
-        </Button>
+        {#if refreshName}
+          <Button href={itemHref(refreshName)} data-sveltekit-reload class="rounded-full">{t("resources.reload")}</Button>
+        {:else}
+          <Button type="submit" disabled={!ready || busy || duplicateLocale || invalidLocale || invalidTags} class="rounded-full">
+            {t(name ? "generic.save" : "resources.add")}
+          </Button>
+        {/if}
       </div>
     </form>
 

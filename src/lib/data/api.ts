@@ -111,18 +111,18 @@ export async function readError(res: Response): Promise<Failure> {
 }
 
 export function send(url: string, init: RequestInit): Promise<Result>;
-export function send<T>(url: string, init: RequestInit, decode: (raw: Raw) => T | null): Promise<{ ok: true; data: T } | Failure>;
+export function send<T>(url: string, init: RequestInit, decode: (raw: Raw) => T | null): Promise<{ ok: true; data: T | null } | Failure>;
 export async function send<T>(
   url: string,
   init: RequestInit,
   decode?: (raw: Raw) => T | null,
-): Promise<Result | { ok: true; data: T }> {
+): Promise<Result | { ok: true; data: T | null }> {
   try {
     const res = await apiFetch(fetch, url, init);
     if (!res.ok) return await readError(res);
     if (!decode) return { ok: true };
-    const data = decode(await res.json());
-    return data === null ? { ok: false, error: statusMessage(0), code: null } : { ok: true, data };
+    const data = await res.json().then(decode).catch(() => null);
+    return { ok: true, data };
   } catch {
     return { ok: false, error: statusMessage(0), code: null };
   }

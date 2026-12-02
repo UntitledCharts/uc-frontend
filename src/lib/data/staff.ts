@@ -2,7 +2,7 @@ import { API_URL } from "$lib/config.js";
 import { t } from "$lib/i18n.svelte.js";
 import { formatBytes, formatsLabel, formFailure } from "./uploads.js";
 import { RESOURCE_SLOTS, slotFormField, type ResourceSlot } from "./resources.js";
-import { bearer, editChart, jsonBody, mapResource, send, type Failure, type Result } from "./api.js";
+import { bearer, editChart, fetchResource, jsonBody, mapResource, send, type Failure, type Result } from "./api.js";
 import { ADMIN_ONLY_PERMISSIONS, MOD_PERMISSIONS, type ReportStatus, type ResourceKind, type ResourceTag } from "./types.js";
 import type { Severity } from "./notifications.js";
 
@@ -36,16 +36,25 @@ export type ResourceChanges = Partial<Record<"name" | "title" | "subtitle" | "de
   tags?: ResourceTag[];
 };
 
+function resourceForm(
+  data: ResourceChanges,
+  files: { slot: ResourceSlot; file: File }[],
+): FormData {
+  const form = new FormData();
+  form.set("data", JSON.stringify(data));
+  for (const { slot, file } of files) form.append(slotFormField(slot), file);
+  return form;
+}
+
 export function createOfficialResource(
   key: string,
   kind: Exclude<ResourceKind, "engine">,
   data: ResourceChanges,
   files: { slot: ResourceSlot; file: File }[],
 ): Promise<Result> {
-  const form = new FormData();
-  form.set("data", JSON.stringify(data));
-  for (const { slot, file } of files) form.append(slotFormField(slot), file);
-  return send(`${API_URL}/v1/resources/official/${kind}`, { method: "POST", headers: bearer(key), body: form });
+  return send(`${API_URL}/v1/resources/official/${kind}`, {
+    method: "POST", headers: bearer(key), body: resourceForm(data, files),
+  });
 }
 
 const resourcePath = (kind: ResourceKind, name: string) => `/v1/resources/${kind}/${encodeURIComponent(name)}`;
@@ -54,30 +63,29 @@ const resourceIdentity = (id: string) => `?expected_id=${encodeURIComponent(id)}
 export const deleteResource = (key: string, kind: ResourceKind, name: string, id: string) =>
   call(key, "DELETE", resourcePath(kind, name) + resourceIdentity(id));
 
-export function editResource(key: string, kind: ResourceKind, name: string, id: string, changes: ResourceChanges) {
-  const json = jsonBody(changes);
-  return send(API_URL + resourcePath(kind, name) + resourceIdentity(id), {
-    method: "PATCH",
-    headers: { ...json.headers, ...bearer(key) },
-    body: json.body,
-  }, mapResource);
-}
-
-// only the files sent are replaced, the rest stay as they are
-export function replaceResourceFiles(
+export async function saveResource(
   key: string,
   kind: ResourceKind,
   name: string,
   id: string,
+  changes: ResourceChanges,
   files: { slot: ResourceSlot; file: File }[],
 ) {
-  const form = new FormData();
-  for (const { slot, file } of files) form.append(slotFormField(slot), file);
-  return send(API_URL + resourcePath(kind, name) + "/files" + resourceIdentity(id), {
-    method: "PUT",
+  const result = await send(API_URL + resourcePath(kind, name) + "/save" + resourceIdentity(id), {
+    method: "PATCH",
     headers: bearer(key),
-    body: form,
-  }, mapResource);
+    body: resourceForm(changes, files),
+  }, (body) => {
+    if (body?.id !== id || body.kind !== kind || body.official !== true) return null;
+    if (typeof body.name !== "string" || typeof body.title !== "string" || !body.settings || !Array.isArray(body.tags)) return null;
+    return mapResource(body);
+  });
+  if (!result.ok || result.data) return result;
+
+  // A successful write is still committed even if the response can't populate the editor.
+  const withoutCache: typeof fetch = (input, init) => fetch(input, { ...init, cache: "no-store" });
+  const fresh = await fetchResource(withoutCache, kind, changes.name ?? name);
+  return { ok: true as const, data: fresh?.official && fresh.id === id ? fresh : null };
 }
 
 // file errors name the slot the API reports them under
@@ -95,6 +103,8 @@ export function resourceFailure(res: Failure, kind: ResourceKind): string {
       return t("resources.inUse", [Array.isArray(res.params?.engines) ? res.params.engines.join(", ") : ""]);
     case "error.resource.changed":
       return t("resources.changed");
+    case "error.route.not_found":
+      return t("resources.saveUnavailable");
     case "error.resource.unknown_reference":
       return t("resources.unknownReference", [String(res.params?.name ?? "")]);
     case "error.resource.invalid_localization":
