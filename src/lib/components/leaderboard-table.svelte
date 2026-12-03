@@ -40,7 +40,7 @@
 
   const fmt = (n: number) => grouped(n);
   const isMine = (e: ScoreEntry) => myHandle !== undefined && e.account.sonolus_handle === myHandle;
-  const replayHref = (e: ScoreEntry) => (e.replay_data_hash ? `/replays/${replayName(e.chart_id, e.id)}` : null);
+  const replayHref = (e: ScoreEntry) => (e.replay ? `/replays/${replayName(e.chart_id, e.id)}` : null);
 
   // anyone signed in can report someone else's record
   const canReport = (e: ScoreEntry) => !!session.user && !session.user.banned && e.account.sonolus_id !== session.user.sonolus_id;

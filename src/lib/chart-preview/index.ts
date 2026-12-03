@@ -1,2 +1,3 @@
 export { default as ChartPreview } from "./ChartPreview.svelte";
-export type { ChartPreviewProps, PreviewResources } from "./types";
+export { PREVIEW_START } from "./types";
+export type { ChartPreviewProps, PreviewResources, ReplayFiles } from "./types";

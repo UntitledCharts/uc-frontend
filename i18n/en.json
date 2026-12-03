@@ -857,7 +857,8 @@
     "watchVia": "Watch in {1}",
     "scoreNotFound": "Couldn't find this score on the chart's leaderboard. It may have been removed or replaced by a newer run.",
     "engine": "Engine",
-    "createdAt": "Created {1}"
+    "createdAt": "Created {1}",
+    "loadFailed": "This replay couldn't load."
   },
   "edit": {
     "edit": "Edit {1}",

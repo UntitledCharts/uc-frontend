@@ -1,5 +1,7 @@
 
 
+import type { ReplayFiles } from "$lib/chart-preview";
+
 export type ImageUrls = { url: string; webp_url: string };
 
 // mod and admin are sets of staff permissions: staff.manage makes an admin, any moderation permission a mod
@@ -384,7 +386,7 @@ export type ScoreEntry = {
   account: Account;
   created_at: string;
   chart_id: string;
-  replay_data_hash: string | null;
+  replay: ReplayFiles | null;
 };
 
 export type Trends = { likes: number[]; comments: number[] };

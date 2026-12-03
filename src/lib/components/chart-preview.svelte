@@ -5,7 +5,7 @@
   import { cn } from "$lib/utils.js";
   import Sheet from "./sheet.svelte";
   import PreviewResourcesDialog from "./preview-resources-dialog.svelte";
-  import { ChartPreview, type ChartPreviewProps } from "$lib/chart-preview";
+  import { ChartPreview, PREVIEW_START, type ChartPreviewProps, type ReplayFiles } from "$lib/chart-preview";
   import { i18n } from "$lib/i18n.svelte.js";
   import {
     defaultSelection,
@@ -37,8 +37,15 @@
     chartUrl,
     audioUrl,
     bgUrl = null,
-    time = $bindable(0),
-  }: { chartUrl: string; audioUrl: string; bgUrl?: string | null; time?: number } = $props();
+    replay = null,
+    time = $bindable(PREVIEW_START),
+  }: {
+    chartUrl: string;
+    audioUrl: string;
+    bgUrl?: string | null;
+    replay?: (ReplayFiles & { engine: string }) | null;
+    time?: number;
+  } = $props();
 
   type Preview = { seekTo: (seconds: number, play?: boolean) => void };
 
@@ -84,10 +91,17 @@
   let selection = $state<PreviewSelection | null>(null);
   let resourcesOpen = $state(false);
   const defaults = $derived(resourceList ? defaultSelection(resourceList, i18n.lang) : null);
-  const resources = $derived(resourceList && selection ? previewResources(resourceList, selection) : null);
+  // a replay plays on the engine it was recorded with, and with the options it was recorded with
+  const resources = $derived.by(() => {
+    if (!resourceList || !selection) return null;
+    if (!replay) return previewResources(resourceList, selection);
+    const files = previewResources(resourceList, { ...selection, engine: replay.engine });
+    return files && { ...files, options: {} };
+  });
   // nothing to play with, shown as a failed load once play is pressed
   const resourcesMissing = $derived(resourcesFailed || (resourceList !== null && resources === null));
   const shownStatus = $derived(resourcesMissing && started ? "error" : status);
+  const playLabel = $derived(replay ? t("replay.watchReplay") : t("preview.playPreview"));
 
   async function loadResources() {
     resourcesFailed = false;
@@ -159,12 +173,11 @@
   }
 
   function restart() {
-    preview?.seekTo(0, true);
+    preview?.seekTo(PREVIEW_START, true);
   }
 
   function seek(e: Event) {
-    const value = Math.max(0, Number.parseFloat((e.target as HTMLInputElement).value));
-    preview?.seekTo(value, true);
+    preview?.seekTo(Number.parseFloat((e.target as HTMLInputElement).value), true);
   }
 
   function nudgeSpeed(delta: number) {
@@ -289,10 +302,8 @@
   }
 
   function fmt(s: number) {
-    const t = Math.max(0, s);
-    const m = Math.floor(t / 60);
-    const sec = Math.floor(t % 60);
-    return `${m}:${sec.toString().padStart(2, "0")}`;
+    const whole = s < 0 ? Math.ceil(-s) : Math.floor(s);
+    return `${s < 0 ? "-" : ""}${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
   }
 </script>
 
@@ -344,7 +355,7 @@
   bind:clientHeight={stageHeight}
   tabindex="0"
   role="region"
-  aria-label={t("preview.chartPreview")}
+  aria-label={replay ? t("replay.replay") : t("preview.chartPreview")}
   onkeydown={onKey}
   onpointerdown={(e) => (lastPointer = e.pointerType)}
   onpointermove={(e) => {
@@ -379,6 +390,7 @@
         {chartUrl}
         audioUrl={audioUrl || null}
         bgUrl={engineBgUrl}
+        {replay}
         {resources}
         bind:time
         bind:playing
@@ -401,7 +413,7 @@
         !chrome && status === "ready" && "opacity-0",
       )}
     >
-      <h2 class="text-sm font-semibold text-white">{t("preview.preview")}</h2>
+      <h2 class="text-sm font-semibold text-white">{replay ? t("replay.replay") : t("preview.preview")}</h2>
     </div>
   {/if}
 
@@ -409,7 +421,7 @@
     <button
       type="button"
       onclick={start}
-      aria-label={t("preview.playPreview")}
+      aria-label={playLabel}
       class="absolute inset-0 grid place-items-center bg-slate-950/40 text-white"
     >
       <RiPlayFill class="block size-16 drop-shadow-[0_4px_16px_rgb(0_0_0/0.6)]" />
@@ -438,7 +450,7 @@
   {:else if shownStatus === "error"}
     <div class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/70 px-6 text-center text-white">
       <RiErrorWarningLine class="block size-8 text-rose-300" />
-      <p class="text-sm">{t("preview.loadFailed")}</p>
+      <p class="text-sm">{replay ? t("replay.loadFailed") : t("preview.loadFailed")}</p>
       <div class="flex flex-wrap justify-center gap-2">
         <button
           type="button"
@@ -464,7 +476,7 @@
       <button
         type="button"
         onclick={tapPicture}
-        aria-label={playing ? t("generic.pause") : t("preview.playPreview")}
+        aria-label={playing ? t("generic.pause") : playLabel}
         class={cn("absolute inset-0 cursor-pointer", playing && !chrome && "cursor-none")}
       ></button>
     {/if}
@@ -477,7 +489,7 @@
           toggle();
           reveal();
         }}
-        aria-label={t("preview.playPreview")}
+        aria-label={playLabel}
         class="group absolute top-1/2 left-1/2 grid size-20 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-white"
       >
         <RiPlayFill class="block size-16 drop-shadow-[0_4px_16px_rgb(0_0_0/0.6)] transition-transform group-hover:scale-110" />
@@ -533,7 +545,7 @@
       <span class="shrink-0 text-xs text-white/85 tabular-nums">{fmt(time)}</span>
       <input
         type="range"
-        min="0"
+        min={PREVIEW_START}
         max={duration || 1}
         step="0.01"
         value={time}

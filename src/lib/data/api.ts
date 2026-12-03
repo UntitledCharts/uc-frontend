@@ -598,7 +598,9 @@ export async function fetchTrends(fetchFn: Fetch, id: string, sessionKey?: strin
 }
 
 export function mapScore(r: Raw): ScoreEntry {
-  const replay = ((r.replay ?? {}) as Raw).data as Raw | undefined;
+  const replay = (r.replay ?? {}) as Raw;
+  const data = ((replay.data ?? {}) as Raw).url;
+  const configuration = ((replay.configuration ?? {}) as Raw).url;
   return {
     id: num(r.id),
     engine: str(r.engine),
@@ -614,7 +616,7 @@ export function mapScore(r: Raw): ScoreEntry {
     account: mapAccount(r.submitter as Raw),
     created_at: str(r.created_at),
     chart_id: str(r.chart_id),
-    replay_data_hash: replay && typeof replay.hash === "string" ? replay.hash : null,
+    replay: typeof data === "string" && typeof configuration === "string" ? { data, configuration } : null,
   };
 }
 

@@ -10,11 +10,14 @@
   import Seo from "$lib/components/seo.svelte";
   import AdSlot from "$lib/components/ad-slot.svelte";
   import ReportDialog from "$lib/components/report-dialog.svelte";
+  import ChartPreview from "$lib/components/chart-preview.svelte";
   import { session } from "$lib/state/session.svelte";
   import { cn } from "$lib/utils.js";
   import {
     coverUrl,
     backgroundUrl,
+    bgmProxyUrl,
+    chartFileProxyUrl,
     profileUrl,
     grouped,
     formatAccuracy,
@@ -90,6 +93,23 @@
       </a>
     </div>
   </section>
+
+  {#if chartFileProxyUrl(chart)}
+    {#await data.score}
+      <div class="bg-card aspect-video w-full animate-pulse rounded-3xl border"></div>
+    {:then score}
+      {#if score?.replay}
+        {#key data.name}
+          <ChartPreview
+            chartUrl={chartFileProxyUrl(chart)!}
+            audioUrl={bgmProxyUrl(chart) ?? ""}
+            bgUrl={backgroundUrl(chart)}
+            replay={{ ...score.replay, engine: score.engine }}
+          />
+        {/key}
+      {/if}
+    {/await}
+  {/if}
 
   <AdSlot />
 

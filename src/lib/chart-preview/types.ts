@@ -10,10 +10,18 @@ export type PreviewResources = {
   options: Record<string, number>;
 };
 
+// the renderer starts two seconds before the chart
+export const PREVIEW_START = -2;
+
+// urls of a recorded play's ReplayData and ReplayConfiguration
+export type ReplayFiles = { data: string; configuration: string };
+
 export type ChartPreviewProps = {
   chartUrl: string;
   audioUrl?: string | null;
   bgUrl?: string | null;
+  // plays the recording back instead of autoplay, on the engine it was recorded with
+  replay?: ReplayFiles | null;
   // null until they're known, the preview waits for them
   resources: PreviewResources | null;
   time?: number;

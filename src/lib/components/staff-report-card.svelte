@@ -171,7 +171,7 @@
         <span class="tabular-nums">{grouped(record.arcade_score)}</span>
         <span class="text-muted-foreground tabular-nums">{formatAccuracy(record.accuracy_score)} · ×{record.speed.toFixed(1)}</span>
         <span class="text-muted-foreground text-xs" title={fullDate(record.created_at)}>{relativeTime(record.created_at)}</span>
-        {#if record.replay_data_hash}
+        {#if record.replay}
           <a href={`/replays/${replayName(record.chart_id, record.id)}`} class="link ml-auto inline-flex items-center gap-1 text-xs font-semibold">
             <RiPlayFill class="size-3.5" />
             {t("replay.watchReplay")}

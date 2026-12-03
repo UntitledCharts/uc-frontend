@@ -1,14 +1,15 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import type { PreviewSource, WatchPreview } from "@untitledcharts/sonolus-next-rush-preview";
-  import type { ChartPreviewProps, PreviewResources } from "./types";
+  import { PREVIEW_START, type ChartPreviewProps, type PreviewResources } from "./types";
 
   let {
     chartUrl,
     audioUrl = null,
     bgUrl = null,
+    replay = null,
     resources,
-    time = $bindable(0),
+    time = $bindable(PREVIEW_START),
     playing = $bindable(false),
     status = $bindable("idle"),
     duration = $bindable(0),
@@ -23,7 +24,7 @@
   }: ChartPreviewProps = $props();
 
   type Package = { wasm: string; create: typeof WatchPreview.create; worker: () => Worker };
-  type ChartFiles = Pick<PreviewSource, "level" | "bgm" | "background">;
+  type ChartFiles = Pick<PreviewSource, "level" | "bgm" | "background" | "replay">;
   type EngineFiles = Pick<PreviewSource, "watch" | "configuration" | "rom" | "skin" | "particle" | "effect">;
 
   const rebuildDelay = 250;
@@ -36,7 +37,7 @@
   // the resources engineFiles were loaded from, a change reloads them and rebuilds the player
   let engineFor: PreviewResources | undefined;
   let generation = 0;
-  let reportedTime = 0;
+  let reportedTime = PREVIEW_START;
   let reportedPlaying = false;
   let readyOnce = false;
   let rebuildTimer: ReturnType<typeof setTimeout> | undefined;
@@ -67,12 +68,14 @@
   };
 
   const loadChart = async (): Promise<ChartFiles> => {
-    const [level, bgm, background] = await Promise.all([
+    const [level, bgm, background, replayData, replayConfiguration] = await Promise.all([
       bytes(chartUrl),
       audioUrl ? bytes(audioUrl) : undefined,
       bgUrl ? image(bgUrl).catch(() => undefined) : undefined,
+      replay ? bytes(replay.data) : undefined,
+      replay ? bytes(replay.configuration) : undefined,
     ]);
-    return { level, bgm, background };
+    return { level, bgm, background, replay: replayData && { data: replayData, configuration: replayConfiguration } };
   };
 
   const loadEngine = async (files: PreviewResources): Promise<EngineFiles> => {
@@ -184,7 +187,7 @@
       attach(next);
       next.muted = muted;
       duration = next.duration;
-      if (position > 0) next.seek(position);
+      if (position > PREVIEW_START) next.seek(position);
       status = "ready";
       if (!readyOnce) {
         readyOnce = true;
@@ -210,7 +213,7 @@
   };
 
   export const seekTo = (seconds: number, play = false) => {
-    const target = Math.max(0, seconds);
+    const target = Math.max(PREVIEW_START, seconds);
     reportedTime = target;
     time = target;
     if (status === "idle") {
