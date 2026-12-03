@@ -2,8 +2,8 @@ import { API_URL } from "$lib/config.js";
 import { t } from "$lib/i18n.svelte.js";
 import { formatBytes, formatsLabel, formFailure } from "./uploads.js";
 import { RESOURCE_SLOTS, slotFormField, type ResourceSlot } from "./resources.js";
-import { bearer, editChart, jsonBody, send, type Failure, type Result } from "./api.js";
-import { ADMIN_ONLY_PERMISSIONS, MOD_PERMISSIONS, type ReportStatus, type ResourceKind } from "./types.js";
+import { apiFetch, bearer, editChart, fetchResource, jsonBody, mapResource, readError, send, type Failure, type Result } from "./api.js";
+import { ADMIN_ONLY_PERMISSIONS, MOD_PERMISSIONS, type ReportStatus, type Resource, type ResourceKind, type ResourceTag } from "./types.js";
 import type { Severity } from "./notifications.js";
 
 // Chart and account actions for the owner and for staff. Every call carries the signed-in user's own
@@ -31,25 +31,94 @@ export function staffFailure(res: Failure): string {
 }
 
 // an official resource's credit can change too, a blank one clears it
-export type ResourceChanges = Partial<Record<"title" | "subtitle" | "description" | "author", string>>;
+export type ResourceChanges = Partial<Record<"name" | "title" | "subtitle" | "description" | "author", string>> & {
+  settings?: Record<string, unknown>;
+  skin_locale_changes?: Record<string, string | null>;
+  tags?: ResourceTag[];
+};
 
-export const editResource = (key: string, kind: ResourceKind, name: string, changes: ResourceChanges) =>
-  call(key, "PATCH", `/v1/resources/${kind}/${encodeURIComponent(name)}`, changes);
+function resourceForm(
+  data: ResourceChanges,
+  files: { slot: ResourceSlot; file: File }[],
+): FormData {
+  const form = new FormData();
+  form.set("data", JSON.stringify(data));
+  for (const { slot, file } of files) form.append(slotFormField(slot), file);
+  return form;
+}
 
-// only the files sent are replaced, the rest stay as they are
-export function replaceResourceFiles(
+type UnconfirmedResourceWrite = { ok: false; uncertain: true };
+type SavedResource = { ok: true; data: Resource | null };
+
+async function resourceWrite(
+  url: string,
+  init: RequestInit,
+): Promise<Failure | UnconfirmedResourceWrite | { ok: true; response: Response }> {
+  const response = await apiFetch(fetch, url, init).catch(() => null);
+  if (!response || response.status >= 500) return { ok: false, uncertain: true };
+  return response.ok ? { ok: true, response } : readError(response);
+}
+
+async function readSavedResource(response: Response, kind: ResourceKind, id?: string): Promise<Resource | null> {
+  const body = await response.json().catch(() => null);
+  if (
+    !body || typeof body.id !== "string" || !body.id || (id && body.id !== id) ||
+    body.kind !== kind || body.official !== true ||
+    typeof body.name !== "string" || typeof body.title !== "string" ||
+    !body.settings || typeof body.settings !== "object" || Array.isArray(body.settings) ||
+    !Array.isArray(body.tags)
+  ) return null;
+  return mapResource(body);
+}
+
+export async function createOfficialResource(
+  key: string,
+  kind: Exclude<ResourceKind, "engine">,
+  data: ResourceChanges,
+  files: { slot: ResourceSlot; file: File }[],
+): Promise<Failure | UnconfirmedResourceWrite | SavedResource> {
+  const result = await resourceWrite(`${API_URL}/v1/resources/official/${kind}`, {
+    method: "POST", headers: bearer(key), body: resourceForm(data, files),
+  });
+  return result.ok ? { ok: true, data: await readSavedResource(result.response, kind) } : result;
+}
+
+const resourcePath = (kind: ResourceKind, name: string) => `/v1/resources/${kind}/${encodeURIComponent(name)}`;
+const resourceIdentity = (id: string) => `?expected_id=${encodeURIComponent(id)}`;
+
+export const deleteResource = (key: string, kind: ResourceKind, name: string, id: string) =>
+  resourceWrite(API_URL + resourcePath(kind, name) + resourceIdentity(id), {
+    method: "DELETE",
+    headers: bearer(key),
+  });
+
+export async function saveResource(
   key: string,
   kind: ResourceKind,
   name: string,
+  id: string,
+  changes: ResourceChanges,
   files: { slot: ResourceSlot; file: File }[],
-): Promise<Result> {
-  const form = new FormData();
-  for (const { slot, file } of files) form.append(slotFormField(slot), file);
-  return send(`${API_URL}/v1/resources/${kind}/${encodeURIComponent(name)}/files`, {
-    method: "PUT",
+): Promise<Failure | SavedResource | (UnconfirmedResourceWrite & { resource: Resource | null })> {
+  const result = await resourceWrite(API_URL + resourcePath(kind, name) + "/save" + resourceIdentity(id), {
+    method: "PATCH",
     headers: bearer(key),
-    body: form,
+    body: resourceForm(changes, files),
   });
+  if (!result.ok && !("uncertain" in result)) return result;
+  if (result.ok) {
+    const data = await readSavedResource(result.response, kind, id);
+    if (data) return { ok: true, data };
+  }
+
+  // After a rename the previous name still resolves, so look it up and verify its identity.
+  const withoutCache: typeof fetch = (input, init) => fetch(input, { ...init, cache: "no-store" });
+  let found = await fetchResource(withoutCache, kind, name, id);
+  if (!found && changes.name && changes.name !== name) {
+    found = await fetchResource(withoutCache, kind, changes.name, id);
+  }
+  const matching = found?.official ? found : null;
+  return result.ok ? { ok: true, data: matching } : { ...result, resource: matching };
 }
 
 // file errors name the slot the API reports them under
@@ -60,6 +129,26 @@ export function resourceFailure(res: Failure, kind: ResourceKind): string {
     return t("files.wrongType", [t(`resources.slots.${slot.name}`), formatsLabel(slot.kind)]);
   if (slot && res.code === "error.file.too_large")
     return t("upload.fileTooLarge", [t(`resources.slots.${slot.name}`), formatBytes(Number(res.params?.limit))]);
+  switch (res.code) {
+    case "error.resource.name_taken":
+      return t("resources.nameTaken", [String(res.params?.name ?? "")]);
+    case "error.resource.in_use":
+      return t("resources.inUse", [Array.isArray(res.params?.engines) ? res.params.engines.join(", ") : ""]);
+    case "error.resource.changed":
+      return t("resources.changed");
+    case "error.route.not_found":
+      return t("resources.saveUnavailable");
+    case "error.resource.unknown_reference":
+      return t("resources.unknownReference", [String(res.params?.name ?? "")]);
+    case "error.resource.invalid_localization":
+      return t("resources.invalidLocalization");
+    case "error.resource.invalid_tag":
+      return t("resources.invalidTag");
+    case "error.resource.invalid_settings":
+      return t("resources.invalidSettings");
+    case "error.resource.outdated_engine":
+      return t("resources.outdatedEngine");
+  }
   return staffFailure(res);
 }
 

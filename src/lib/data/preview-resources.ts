@@ -1,8 +1,9 @@
 import type { PreviewResources } from "$lib/chart-preview";
-import { RESOURCE_KINDS, type Resource, type ResourceKind } from "./types.js";
+import { normalizeResourceLocale } from "./resources.js";
+import { PREVIEW_RESOURCE_KINDS, type Resource } from "./types.js";
 
 // the engine, sound effect, skin and particle the chart preview plays with, by name
-export type PreviewSelection = Record<ResourceKind, string>;
+export type PreviewSelection = Record<(typeof PREVIEW_RESOURCE_KINDS)[number], string>;
 
 const COOKIE = "preview-resources";
 const YEAR = 31536000;
@@ -14,21 +15,36 @@ const sortOrder = (engine: Resource): number => {
   const order = engine.settings.sort_order;
   return typeof order === "number" ? order : Number.POSITIVE_INFINITY;
 };
-const find = (list: Resource[], kind: ResourceKind, name: string | null | undefined) =>
-  list.find((resource) => resource.kind === kind && resource.name === name);
+function find(list: Resource[], kind: keyof PreviewSelection, name: string | null | undefined) {
+  if (name == null) return undefined;
+  const matching = list.filter((resource) => resource.kind === kind);
+  const canonical = matching.find((resource) => resource.name === name);
+  if (canonical) return canonical;
+  const aliases = matching.filter((resource) => resource.aliases.includes(name));
+  return aliases.length === 1 ? aliases[0] : undefined;
+}
 
-// what Sonolus picks: its first engine, with that engine's skin for the language, effect and particle
+export function defaultEngine(list: Resource[]): Resource | undefined {
+  return list.filter((resource) => resource.kind === "engine").sort((a, b) =>
+    Number(b.settings.is_default === true) - Number(a.settings.is_default === true) ||
+    sortOrder(a) - sortOrder(b) ||
+    (a.name < b.name ? -1 : a.name > b.name ? 1 : 0),
+  )[0];
+}
+
 export function defaultSelection(list: Resource[], lang: string): PreviewSelection | null {
-  const engine = list.filter((resource) => resource.kind === "engine").sort((a, b) => sortOrder(a) - sortOrder(b))[0];
+  const engine = defaultEngine(list);
   if (!engine) return null;
   const wanted: PreviewSelection = {
     engine: engine.name,
-    skin: text(record(engine.settings.skin_locales)[lang]) ?? text(engine.settings.skin) ?? "",
+    skin: text(Object.entries(record(engine.settings.skin_locales)).find(([locale]) =>
+      normalizeResourceLocale(locale) === normalizeResourceLocale(lang),
+    )?.[1]) ?? text(engine.settings.skin) ?? "",
     effect: text(engine.settings.effect) ?? "",
     particle: text(engine.settings.particle) ?? "",
   };
   const selection = {} as PreviewSelection;
-  for (const kind of RESOURCE_KINDS) {
+  for (const kind of PREVIEW_RESOURCE_KINDS) {
     const name = (find(list, kind, wanted[kind]) ?? list.find((resource) => resource.kind === kind))?.name;
     if (!name) return null;
     selection[kind] = name;
@@ -41,7 +57,10 @@ export function readSelection(list: Resource[], lang: string): PreviewSelection 
   const selection = defaultSelection(list, lang);
   if (!selection) return null;
   const saved = savedSelection();
-  for (const kind of RESOURCE_KINDS) if (find(list, kind, text(saved[kind]))) selection[kind] = saved[kind] as string;
+  for (const kind of PREVIEW_RESOURCE_KINDS) {
+    const resource = find(list, kind, text(saved[kind]));
+    if (resource) selection[kind] = resource.name;
+  }
   return selection;
 }
 
@@ -58,7 +77,7 @@ function savedSelection(): Record<string, unknown> {
 
 // the defaults aren't saved, so they follow whatever Sonolus defaults to later
 export function saveSelection(selection: PreviewSelection, defaults: PreviewSelection | null): void {
-  const same = !!defaults && RESOURCE_KINDS.every((kind) => selection[kind] === defaults[kind]);
+  const same = !!defaults && PREVIEW_RESOURCE_KINDS.every((kind) => selection[kind] === defaults[kind]);
   const value = same ? "" : encodeURIComponent(JSON.stringify(selection));
   document.cookie = `${COOKIE}=${value}; path=/; max-age=${same ? 0 : YEAR}; samesite=lax`;
 }

@@ -824,7 +824,7 @@ export async function fetchChartSpotlight(fetchFn: Fetch, id: string, sessionKey
 // most nominated first, 10 a page, needs chart.tier
 const isResourceKind = (value: unknown): value is ResourceKind => (RESOURCE_KINDS as readonly unknown[]).includes(value);
 
-function mapResource(r: Raw): Resource | null {
+export function mapResource(r: Raw): Resource | null {
   if (!isResourceKind(r.kind)) return null;
   const thumbnail = r.thumbnail as Raw | null | undefined;
   const files: Record<string, string> = {};
@@ -833,6 +833,7 @@ function mapResource(r: Raw): Resource | null {
     if (typeof url === "string") files[field] = url;
   }
   return {
+    id: str(r.id),
     kind: r.kind,
     name: str(r.name),
     official: !!r.official,
@@ -844,6 +845,10 @@ function mapResource(r: Raw): Resource | null {
     thumbnail: thumbnail && typeof thumbnail.url === "string" ? thumbnail.url : null,
     files,
     settings: r.settings && typeof r.settings === "object" && !Array.isArray(r.settings) ? (r.settings as Raw) : {},
+    tags: Array.isArray(r.tags)
+      ? r.tags.flatMap((tag) => tag && typeof tag === "object" ? [{ title: str(tag.title), icon: str(tag.icon) }] : [])
+      : [],
+    aliases: strings(r.aliases),
     updated_at: str(r.updated_at),
   };
 }
@@ -854,9 +859,35 @@ export async function fetchOfficialResources(fetchFn: Fetch): Promise<Resource[]
   return list && list.map(mapResource).filter((resource): resource is Resource => resource !== null);
 }
 
-export async function fetchResource(fetchFn: Fetch, kind: ResourceKind, name: string): Promise<Resource | null> {
+export async function fetchManagedResources(
+  fetchFn: Fetch,
+  key: string,
+): Promise<{ items: Resource[]; readOnly: boolean } | null> {
+  try {
+    const response = await apiFetch(fetchFn, `${API_URL}/v1/resources/official/manage`, auth(key));
+    if (response.status === 404 || response.status === 405) {
+      const items = await fetchOfficialResources(fetchFn);
+      return items && { items, readOnly: true };
+    }
+    if (!response.ok) return null;
+    const list: Raw[] = await response.json();
+    if (!Array.isArray(list)) return null;
+    const items = list.map(mapResource).filter((resource): resource is Resource => resource !== null);
+    return { items, readOnly: false };
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchResource(
+  fetchFn: Fetch,
+  kind: ResourceKind,
+  name: string,
+  expectedId?: string,
+): Promise<Resource | null> {
   const json = await getJson(fetchFn, `${API_URL}/v1/resources/${kind}/${encodeURIComponent(name)}`);
-  return json ? mapResource(json) : null;
+  const resource = json ? mapResource(json) : null;
+  return resource && (!expectedId || resource.id === expectedId) ? resource : null;
 }
 
 export async function fetchSpotlightQueue(
