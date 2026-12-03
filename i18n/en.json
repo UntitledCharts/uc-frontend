@@ -131,7 +131,14 @@
     "deletedAccount": "Deleted account",
     "note": "Note",
     "sending": "Sending...",
-    "perPage": "Per page"
+    "perPage": "Per page",
+    "on": "On",
+    "off": "Off",
+    "style": "Style",
+    "size": "Size",
+    "opacity": "Opacity",
+    "color": "Color",
+    "outline": "Outline"
   },
   "ads": {
     "advertisement": "Advertisement"
@@ -859,6 +866,37 @@
     "engine": "Engine",
     "createdAt": "Created {1}",
     "loadFailed": "This replay couldn't load."
+  },
+  "tapIndicators": {
+    "title": "Tap indicators",
+    "show": "Show tap indicators",
+    "movement": "Movement",
+    "trailLength": "Trail length",
+    "lastStep": "Last step",
+    "trailStyle": "Trail style",
+    "releaseEffect": "Release effect",
+    "fade": "Fade",
+    "skins": {
+      "sonolus": "Sonolus",
+      "thin": "Thin",
+      "glow": "Glow",
+      "filled": "Filled",
+      "dot": "Dot",
+      "solid": "Solid"
+    },
+    "motions": {
+      "recorded": "Recorded points",
+      "smooth": "Smooth"
+    },
+    "trailStyles": {
+      "even": "Even",
+      "taper": "Taper",
+      "taperFade": "Taper and fade"
+    },
+    "releases": {
+      "shrink": "Shrink",
+      "expand": "Expand"
+    }
   },
   "edit": {
     "edit": "Edit {1}",

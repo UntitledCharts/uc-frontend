@@ -5,7 +5,17 @@
   import { cn } from "$lib/utils.js";
   import Sheet from "./sheet.svelte";
   import PreviewResourcesDialog from "./preview-resources-dialog.svelte";
-  import { ChartPreview, PREVIEW_START, type ChartPreviewProps, type ReplayFiles } from "$lib/chart-preview";
+  import TapIndicatorsDialog from "./tap-indicators-dialog.svelte";
+  import {
+    ChartPreview,
+    DEFAULT_TAP_INDICATORS,
+    PREVIEW_START,
+    readTapIndicators,
+    saveTapIndicators,
+    type ChartPreviewProps,
+    type ReplayFiles,
+  } from "$lib/chart-preview";
+  import type { TapIndicators } from "@untitledcharts/sonolus-next-rush-preview";
   import { i18n } from "$lib/i18n.svelte.js";
   import {
     defaultSelection,
@@ -83,6 +93,8 @@
   let noteSpeed = $state(DEFAULTS.noteSpeed);
   let showEffects = $state(DEFAULTS.showEffects);
   let muted = $state(false);
+  let tapIndicators = $state<TapIndicators>({ ...DEFAULT_TAP_INDICATORS });
+  let tapIndicatorsOpen = $state(false);
   let settingsLoaded = false;
 
   // the official engines, skins, effects and particles Sonolus offers, the choice is kept in a cookie
@@ -218,6 +230,11 @@
     }
   });
 
+  $effect(() => {
+    const snapshot = $state.snapshot(tapIndicators);
+    if (settingsLoaded) saveTapIndicators(snapshot);
+  });
+
   onMount(() => {
     void loadResources();
     try {
@@ -229,6 +246,7 @@
     } catch {
       void 0;
     }
+    tapIndicators = readTapIndicators();
     settingsLoaded = true;
 
     const onFs = () => {
@@ -347,6 +365,19 @@
     <RiArrowRightSLine class="size-4 text-white/60" />
   </button>
 
+  {#if replay}
+    <button
+      type="button"
+      onclick={() => (tapIndicatorsOpen = true)}
+      class="flex w-full items-center justify-between gap-3 border-t border-white/10 pt-3 text-left"
+    >
+      <span class="text-sm">{t("tapIndicators.title")}</span>
+      <span class="flex items-center gap-1 text-xs text-white/60">
+        {tapIndicators.enabled ? t("generic.on") : t("generic.off")}
+        <RiArrowRightSLine class="size-4" />
+      </span>
+    </button>
+  {/if}
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -391,6 +422,7 @@
         audioUrl={audioUrl || null}
         bgUrl={engineBgUrl}
         {replay}
+        {tapIndicators}
         {resources}
         bind:time
         bind:playing
@@ -605,4 +637,8 @@
 
 {#if resourceList && selection && defaults}
   <PreviewResourcesDialog bind:open={resourcesOpen} resources={resourceList} {selection} {defaults} onapply={applyResources} />
+{/if}
+
+{#if replay}
+  <TapIndicatorsDialog bind:open={tapIndicatorsOpen} bind:settings={tapIndicators} />
 {/if}

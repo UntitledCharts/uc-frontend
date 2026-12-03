@@ -2,12 +2,14 @@
   import { onMount, untrack } from "svelte";
   import type { PreviewSource, WatchPreview } from "@untitledcharts/sonolus-next-rush-preview";
   import { PREVIEW_START, type ChartPreviewProps, type PreviewResources } from "./types";
+  import { DEFAULT_TAP_INDICATORS } from "./tap-indicators";
 
   let {
     chartUrl,
     audioUrl = null,
     bgUrl = null,
     replay = null,
+    tapIndicators = DEFAULT_TAP_INDICATORS,
     resources,
     time = $bindable(PREVIEW_START),
     playing = $bindable(false),
@@ -172,6 +174,7 @@
         { ...chart, ...engine, wasm, runtime: { options: engineOptions() } },
         {
           worker: worker(),
+          tapIndicators: $state.snapshot(untrack(() => tapIndicators)),
           onProgress: (value) => {
             if (current === generation) progress = value;
           },
@@ -251,6 +254,11 @@
   $effect(() => {
     const value = muted;
     if (player) player.muted = value;
+  });
+
+  $effect(() => {
+    const settings = $state.snapshot(tapIndicators);
+    player?.setTapIndicators(settings).catch((error) => onError?.(message(error)));
   });
 
   $effect(() => {

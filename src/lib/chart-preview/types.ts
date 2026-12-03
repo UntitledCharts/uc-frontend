@@ -1,3 +1,5 @@
+import type { TapIndicators } from "@untitledcharts/sonolus-next-rush-preview";
+
 // urls of the engine and the skin, particle and sound effect it plays with
 export type PreviewResources = {
   watch: string;
@@ -22,6 +24,8 @@ export type ChartPreviewProps = {
   bgUrl?: string | null;
   // plays the recording back instead of autoplay, on the engine it was recorded with
   replay?: ReplayFiles | null;
+  // how a replay's recorded touches are drawn, changes apply without reloading
+  tapIndicators?: TapIndicators;
   // null until they're known, the preview waits for them
   resources: PreviewResources | null;
   time?: number;
