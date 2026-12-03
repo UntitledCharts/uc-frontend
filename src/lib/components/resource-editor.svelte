@@ -14,6 +14,7 @@
     normalizeResourceLocale,
     resourceFailure,
     saveResource,
+    slotLabel,
     staffResourceHref,
     RESOURCE_KIND_LABELS,
     RESOURCE_SLOTS,
@@ -61,7 +62,6 @@
   let deleteTarget = $state<Resource | null>(null);
   let message = $state<{ ok: boolean; text: string } | null>(null);
   let recovery = $state<{ href: string; label: string } | null>(null);
-  const readOnly = $derived(resource !== null && !resource.id);
   let active = true;
   onDestroy(() => { active = false; });
   const stillEditing = () => active && !navigating.to;
@@ -152,7 +152,7 @@
   async function save(event: SubmitEvent) {
     event.preventDefault();
     const key = session.sessionKey;
-    if (!key || busy || recovery || readOnly || !ready || duplicateLocale || invalidLocale || invalidTags) return;
+    if (!key || busy || recovery || !ready || duplicateLocale || invalidLocale || invalidTags) return;
     busy = true;
     message = null;
     const current = resource;
@@ -253,11 +253,8 @@
       <Button type="button" size="sm" variant="outline" class="rounded-full" onclick={load}>{t("generic.tryAgain")}</Button>
     </div>
   {:else}
-    {#if readOnly}
-      <p role="status" class="text-muted-foreground text-sm">{t("resources.readOnlyCatalog")}</p>
-    {/if}
     <form onsubmit={save} class="space-y-4">
-      <fieldset disabled={busy || !!recovery || readOnly} class="min-w-0 space-y-4">
+      <fieldset disabled={busy || !!recovery} class="min-w-0 space-y-4">
         <StaffSection
           title={resource ? localizedResourceText(resource.title, i18n.lang) : t("resources.add")}
           icon={RiStackLine}
@@ -341,7 +338,7 @@
           </StaffSection>
         {/if}
 
-        <StaffSection title={t("resources.tags")}>
+        <StaffSection title={t("generic.tags")}>
           {#each tags as tag, index (index)}
             <div class="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
               <label class="space-y-1.5">
@@ -357,7 +354,7 @@
           {/each}
           {#if invalidTags}<p class="text-sm text-rose-600">{t("resources.invalidTag")}</p>{/if}
           <Button variant="outline" size="sm" class="rounded-full" disabled={tags.length >= 20} onclick={() => tags.push({ title: "", icon: "" })}>
-            {t("resources.addTag")}
+            {t("generic.addTag")}
           </Button>
         </StaffSection>
 
@@ -370,7 +367,7 @@
               {@const stored = slot.name === "thumbnail" ? resource?.thumbnail : resource?.files[slot.name]}
               <FileSlot
                 kind={slot.kind}
-                label={t(`resources.slots.${slot.name}`)}
+                label={t(slotLabel(slot))}
                 limit={limits.files.resource}
                 bind:file={() => files[slot.name] ?? null, (file) => (files[slot.name] = file)}
                 stored={stored ? { src: slot.kind === "resourceImage" ? stored : null, label: t("resources.currentFile") } : null}
@@ -383,7 +380,7 @@
       </fieldset>
 
       <div class="flex flex-wrap items-center justify-end gap-3">
-        {#if !readOnly && resource && kind !== "engine"}
+        {#if resource && kind !== "engine"}
           <Button variant="destructive" class="mr-auto rounded-full" disabled={busy || !!recovery} onclick={() => { deleteTarget = resource; showDelete = true; }}>
             {t("generic.delete")}
           </Button>
@@ -393,7 +390,7 @@
         {/if}
         {#if recovery}
           <Button href={recovery.href} data-sveltekit-reload class="rounded-full">{t(recovery.label)}</Button>
-        {:else if !readOnly}
+        {:else}
           <Button type="submit" disabled={!ready || busy || duplicateLocale || invalidLocale || invalidTags} class="rounded-full">
             {t(name ? "generic.save" : "resources.add")}
           </Button>
@@ -401,7 +398,7 @@
       </div>
     </form>
 
-    {#if !readOnly && resource && kind !== "engine"}
+    {#if resource && kind !== "engine"}
       <ConfirmDialog
         bind:open={showDelete}
         title={t("generic.delete")}

@@ -34,6 +34,6 @@
   {/each}
   <TagMenu {options} onpick={(tag) => (value = pickTag(value, tag))} class="bg-background text-muted-foreground hover:text-foreground border-dashed">
     <RiAddLine class="size-3.5" />
-    {t("upload.addTag")}
+    {t("generic.addTag")}
   </TagMenu>
 </div>

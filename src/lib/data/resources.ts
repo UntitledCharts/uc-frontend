@@ -15,7 +15,7 @@ export function staffResourceHref(kind: ResourceKind, name: string, id?: string)
 }
 
 // name is the Sonolus item field and the key in a resource's files, field the one the API reports errors under
-export type ResourceSlot = { name: string; field: string; kind: FileKind; optional?: boolean };
+export type ResourceSlot = { name: string; field: string; kind: FileKind; optional?: boolean; label?: string };
 
 const THUMBNAIL: ResourceSlot = { name: "thumbnail", field: "thumbnail", kind: "resourceImage" };
 const DATA: ResourceSlot = { name: "data", field: "data", kind: "resourceData" };
@@ -38,13 +38,14 @@ export const RESOURCE_SLOTS: Record<ResourceKind, ResourceSlot[]> = {
   background: [
     THUMBNAIL,
     DATA,
-    { name: "image", field: "image", kind: "resourceImage" },
+    { name: "image", field: "image", kind: "resourceImage", label: "generic.backgroundImage" },
     { name: "configuration", field: "configuration", kind: "resourceData" },
   ],
 };
 
 // the data upload is the one form field named apart from the item field
 export const slotFormField = (slot: ResourceSlot): string => (slot.field === "data" ? "data_file" : slot.field);
+export const slotLabel = (slot: ResourceSlot): string => slot.label ?? `resources.slots.${slot.name}`;
 
 const LOCALIZE = "##LOCALIZE:";
 

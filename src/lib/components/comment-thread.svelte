@@ -50,7 +50,9 @@
     busy = false;
     if (res.ok) {
       const gone = pending.id;
-      comments = comments.filter((c) => c.id !== gone);
+      const moderator = viewer.includes("comment.delete");
+      const deletedAt = new Date().toISOString();
+      comments = comments.map((c) => (c.id === gone ? { ...c, deleted_at: deletedAt, content: moderator ? c.content : "" } : c));
       confirmOpen = false;
       ondeleted?.();
     } else {
@@ -79,16 +81,27 @@
           {/if}
           <time class="text-muted-foreground/80 text-xs" datetime={new Date(c.created_at).toISOString()}>{relativeTime(c.created_at)}</time>
         </div>
-        <p class={cn("text-foreground/90 mt-1 text-sm leading-relaxed wrap-break-word whitespace-pre-line", folded && "line-clamp-4")}>
-          <FormattedText text={c.content} linkify />
-        </p>
+        {#if c.deleted_at}
+          <p class="text-muted-foreground mt-1 text-sm italic">{t("levelDetail.deletedComment")}</p>
+        {/if}
+        {#if c.content}
+          <p
+            class={cn(
+              "mt-1 text-sm leading-relaxed wrap-break-word whitespace-pre-line",
+              c.deleted_at ? "text-muted-foreground" : "text-foreground/90",
+              folded && "line-clamp-4",
+            )}
+          >
+            <FormattedText text={c.content} linkify />
+          </p>
+        {/if}
         {#if folded}
           <button type="button" onclick={() => (unfolded = new Set(unfolded).add(c.id))} class="text-muted-foreground hover:text-foreground mt-1 text-xs font-semibold">
             {t("generic.readMore")}
           </button>
         {/if}
       </div>
-      {#if canManage(c) || canReport(c)}
+      {#if !c.deleted_at && (canManage(c) || canReport(c))}
         <OptionsMenu label={t("levelDetail.commentOptions")} iconClass="size-4" class="text-muted-foreground hover:bg-muted hover:text-foreground absolute top-2.5 right-0 size-8">
           {#snippet items({ big, close })}
             {#if canReport(c)}

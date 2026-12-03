@@ -222,7 +222,6 @@
 
   function commentDeleted() {
     commentCount = Math.max(0, commentCount - 1);
-    if (!cm.data.length && cPage > 1) cPage -= 1;
   }
 </script>
 

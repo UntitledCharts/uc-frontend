@@ -64,6 +64,7 @@ export const STAFF_ACTIONS = [
   "spotlight_withdraw",
   "spotlight_removal_nominate",
   "spotlight_removal_withdraw",
+  "resource_create",
   "resource_edit",
   "resource_files",
   "resource_delete",

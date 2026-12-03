@@ -1,7 +1,7 @@
 import { API_URL } from "$lib/config.js";
 import { t } from "$lib/i18n.svelte.js";
 import { formatBytes, formatsLabel, formFailure } from "./uploads.js";
-import { RESOURCE_SLOTS, slotFormField, type ResourceSlot } from "./resources.js";
+import { RESOURCE_SLOTS, slotFormField, slotLabel, type ResourceSlot } from "./resources.js";
 import { apiFetch, bearer, editChart, fetchResource, jsonBody, mapResource, readError, send, type Failure, type Result } from "./api.js";
 import { ADMIN_ONLY_PERMISSIONS, MOD_PERMISSIONS, type ReportStatus, type Resource, type ResourceKind, type ResourceTag } from "./types.js";
 import type { Severity } from "./notifications.js";
@@ -126,9 +126,9 @@ export function resourceFailure(res: Failure, kind: ResourceKind): string {
   const field = typeof res.params?.field === "string" ? res.params.field : "";
   const slot = RESOURCE_SLOTS[kind].find((candidate) => candidate.field === field);
   if (slot && res.code === "error.resource.invalid_file")
-    return t("files.wrongType", [t(`resources.slots.${slot.name}`), formatsLabel(slot.kind)]);
+    return t("files.wrongType", [t(slotLabel(slot)), formatsLabel(slot.kind)]);
   if (slot && res.code === "error.file.too_large")
-    return t("upload.fileTooLarge", [t(`resources.slots.${slot.name}`), formatBytes(Number(res.params?.limit))]);
+    return t("upload.fileTooLarge", [t(slotLabel(slot)), formatBytes(Number(res.params?.limit))]);
   switch (res.code) {
     case "error.resource.name_taken":
       return t("resources.nameTaken", [String(res.params?.name ?? "")]);
@@ -136,8 +136,6 @@ export function resourceFailure(res: Failure, kind: ResourceKind): string {
       return t("resources.inUse", [Array.isArray(res.params?.engines) ? res.params.engines.join(", ") : ""]);
     case "error.resource.changed":
       return t("resources.changed");
-    case "error.route.not_found":
-      return t("resources.saveUnavailable");
     case "error.resource.unknown_reference":
       return t("resources.unknownReference", [String(res.params?.name ?? "")]);
     case "error.resource.invalid_localization":

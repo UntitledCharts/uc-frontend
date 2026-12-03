@@ -555,7 +555,7 @@ export function mapComment(r: Raw): Comment {
   };
 }
 
-// the API pages comments by 10 and lists deleted ones too (blanked unless you moderate); the page only shows live ones
+// the API pages comments by 10 and lists deleted ones too, blanked unless you moderate
 export async function fetchComments(
   fetchFn: Fetch,
   id: string,
@@ -565,7 +565,7 @@ export async function fetchComments(
   const json = await getJson(fetchFn, `${API_URL}/v1/charts/${id}/comments?page=${page}`, auth(sessionKey));
   if (!json) return { data: [], pageCount: 1 };
   const items = Array.isArray(json.items) ? (json.items as Raw[]) : [];
-  const data = items.filter((c) => !c.deleted).map(mapComment);
+  const data = items.map(mapComment);
   return { data, pageCount: Math.max(1, num(json.page_count, 1)) };
 }
 
@@ -859,24 +859,9 @@ export async function fetchOfficialResources(fetchFn: Fetch): Promise<Resource[]
   return list && list.map(mapResource).filter((resource): resource is Resource => resource !== null);
 }
 
-export async function fetchManagedResources(
-  fetchFn: Fetch,
-  key: string,
-): Promise<{ items: Resource[]; readOnly: boolean } | null> {
-  try {
-    const response = await apiFetch(fetchFn, `${API_URL}/v1/resources/official/manage`, auth(key));
-    if (response.status === 404 || response.status === 405) {
-      const items = await fetchOfficialResources(fetchFn);
-      return items && { items, readOnly: true };
-    }
-    if (!response.ok) return null;
-    const list: Raw[] = await response.json();
-    if (!Array.isArray(list)) return null;
-    const items = list.map(mapResource).filter((resource): resource is Resource => resource !== null);
-    return { items, readOnly: false };
-  } catch {
-    return null;
-  }
+export async function fetchManagedResources(fetchFn: Fetch, key: string): Promise<Resource[] | null> {
+  const list = await getList(fetchFn, `${API_URL}/v1/resources/official/manage`, auth(key));
+  return list && list.map(mapResource).filter((resource): resource is Resource => resource !== null);
 }
 
 export async function fetchResource(
