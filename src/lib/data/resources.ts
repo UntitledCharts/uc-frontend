@@ -51,26 +51,45 @@ const LOCALIZE = "##LOCALIZE:";
 
 export const normalizeResourceLocale = (tag: string): string => tag.trim().toLowerCase().replaceAll("_", "-");
 
+export type ResourceTranslation = { locale: string; text: string };
+
+export function parseResourceTranslations(text: string): { prefix: string; rows: ResourceTranslation[] } | null {
+  // Keep Sonolus text functions that wrap the localized argument.
+  let expression = text;
+  while (expression.startsWith("#") && !expression.startsWith(LOCALIZE)) {
+    const colon = expression.indexOf(":");
+    if (colon === -1 || expression.slice(0, colon) === "##") return null;
+    expression = expression.slice(colon + 1);
+  }
+  if (!expression.startsWith(LOCALIZE)) return null;
+  try {
+    const translations: unknown = JSON.parse(expression.slice(LOCALIZE.length));
+    if (!translations || typeof translations !== "object" || Array.isArray(translations)) return null;
+    const entries = Object.entries(translations);
+    if (!entries.length || entries.some(([locale, value]) => !locale || typeof value !== "string")) return null;
+    return {
+      prefix: text.slice(0, text.length - expression.length),
+      rows: entries.map(([locale, text]) => ({ locale, text })),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function serializeResourceTranslations(prefix: string, rows: ResourceTranslation[]): string {
+  const ordered = [...rows].sort((a, b) => Number(b.locale === "en") - Number(a.locale === "en"));
+  const translations = Object.fromEntries(ordered.map(({ locale, text }) => [locale, text]));
+  return prefix + LOCALIZE + JSON.stringify(translations);
+}
+
 export function localizedResourceText(text: string, locale: string): string {
+  const normalized = normalizeResourceLocale(locale);
   function translate(expression: string): string | undefined {
-    // Sonolus text keys can wrap a localized argument, such as #PREFIX_LIST:##LOCALIZE:{...}.
-    while (expression.startsWith("#") && !expression.startsWith(LOCALIZE)) {
-      const colon = expression.indexOf(":");
-      if (colon === -1 || expression.slice(0, colon) === "##") return undefined;
-      expression = expression.slice(colon + 1);
-    }
-    if (!expression.startsWith(LOCALIZE)) return undefined;
-    try {
-      const translations: unknown = JSON.parse(expression.slice(LOCALIZE.length));
-      if (!translations || typeof translations !== "object" || Array.isArray(translations)) return undefined;
-      const entries = Object.entries(translations);
-      if (!entries.length || entries.some(([, value]) => typeof value !== "string")) return undefined;
-      return entries.find(([tag]) => normalizeResourceLocale(tag) === normalizeResourceLocale(locale))?.[1]
-        ?? entries.find(([tag]) => tag === "en")?.[1]
-        ?? entries[0][1];
-    } catch {
-      return undefined;
-    }
+    const localized = parseResourceTranslations(expression);
+    if (!localized) return undefined;
+    return localized.rows.find(({ locale }) => normalizeResourceLocale(locale) === normalized)?.text
+      ?? localized.rows.find(({ locale }) => locale === "en")?.text
+      ?? localized.rows[0].text;
   }
 
   return translate(text) ?? text.split("\n").map((line) => translate(line) ?? line).join("\n");

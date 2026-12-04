@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "@sonolus/core";
   import { goto } from "$app/navigation";
   import { onDestroy } from "svelte";
   import { navigating, page } from "$app/state";
@@ -25,9 +26,9 @@
   } from "$lib/data/index.js";
   import { RiArrowLeftLine, RiStackLine } from "$lib/icons.js";
   import Button from "./button.svelte";
-  import CharCount from "./char-count.svelte";
   import ConfirmDialog from "./confirm-dialog.svelte";
   import FileSlot from "./file-slot.svelte";
+  import ResourceLocalizedInput from "./resource-localized-input.svelte";
   import Seo from "./seo.svelte";
   import StaffSection from "./staff-section.svelte";
 
@@ -37,7 +38,8 @@
   const DEFAULT_FIELDS = ["skin", "effect", "particle", "background"] as const;
   const BUILTIN_BACKGROUND = "PLEASE-SELECT";
   const NAME_PATTERN = "[A-Za-z0-9_\\-]{1,64}";
-  const LOCALIZATION_EXAMPLE = '##LOCALIZE:{"en":"Hello","ko":"안녕하세요"}';
+  const iconListId = $props.id();
+  const iconNames = Object.values(Icon).sort();
   const LOCALE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   const inputClass =
     "bg-background focus-visible:ring-ring/50 h-10 w-full rounded-xl border px-3 text-sm outline-none focus-visible:ring-2";
@@ -264,29 +266,18 @@
             <label class="space-y-1.5 sm:col-span-2">
               <span class="block text-sm font-medium">{t("resources.name")}</span>
               <input type="text" bind:value={itemName} required maxlength="64" pattern={NAME_PATTERN} class={inputClass} />
-              {#if resource}<span class="text-muted-foreground text-xs">{t("resources.nameHelp")}</span>{/if}
             </label>
             {#each TEXT_FIELDS as field (field)}
-              {@const limit = limits.text[`resource_${field}`]}
-              <label class={cn("space-y-1.5", field === "description" && "sm:col-span-2")}>
-                <span class="flex items-baseline justify-between gap-2">
-                  <span class="text-sm font-medium">{t(`generic.${field}`)}</span>
-                  {#if !values[field].includes("##LOCALIZE:")}<CharCount value={values[field]} max={limit} />{/if}
-                </span>
-                {#if field === "description"}
-                  <textarea
-                    bind:value={values[field]}
-                    maxlength="20000"
-                    rows="4"
-                    class="bg-background focus-visible:ring-ring/50 w-full rounded-xl border px-3 py-2 text-sm outline-none focus-visible:ring-2"
-                  ></textarea>
-                {:else}
-                  <input type="text" bind:value={values[field]} required={field === "title"} maxlength="20000" class={inputClass} />
-                {/if}
-              </label>
+              <ResourceLocalizedInput
+                bind:value={values[field]}
+                label={t(`generic.${field}`)}
+                limit={limits.text[`resource_${field}`]}
+                multiline={field === "description"}
+                required={field === "title"}
+                class={field === "description" ? "sm:col-span-2" : undefined}
+              />
             {/each}
           </div>
-          <p class="text-muted-foreground wrap-anywhere text-xs">{t("resources.localizationHint", [LOCALIZATION_EXAMPLE])}</p>
         </StaffSection>
 
         {#if kind === "engine"}
@@ -339,17 +330,23 @@
         {/if}
 
         <StaffSection title={t("generic.tags")}>
+          {#if tags.length}
+            <datalist id={iconListId}>
+              {#each iconNames as name (name)}
+                <option value={name}></option>
+              {/each}
+            </datalist>
+          {/if}
           {#each tags as tag, index (index)}
-            <div class="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
-              <label class="space-y-1.5">
-                <span class="block text-sm font-medium">{t("resources.tagTitle")}</span>
-                <input type="text" bind:value={tag.title} maxlength="20000" class={inputClass} />
-              </label>
+            <div class="grid items-start gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
+              <ResourceLocalizedInput bind:value={tag.title} label={t("resources.tagTitle")} limit={limits.text.resource_title} />
               <label class="space-y-1.5">
                 <span class="block text-sm font-medium">{t("resources.tagIcon")}</span>
-                <input type="text" bind:value={tag.icon} maxlength="100" class={inputClass} />
+                <input type="text" bind:value={tag.icon} list={iconListId} maxlength="100" class={inputClass} />
               </label>
-              <Button variant="ghost" size="sm" onclick={() => tags.splice(index, 1)}>{t("resources.removeTag")}</Button>
+              <Button variant="ghost" size="sm" class="justify-self-start sm:mt-6" onclick={() => tags.splice(index, 1)}>
+                {t("resources.removeTag")}
+              </Button>
             </div>
           {/each}
           {#if invalidTags}<p class="text-sm text-rose-600">{t("resources.invalidTag")}</p>{/if}
