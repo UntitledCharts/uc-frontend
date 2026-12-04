@@ -7,6 +7,7 @@
     normalizeResourceLocale,
     parseResourceTranslations,
     serializeResourceTranslations,
+    splitResourceTextPrefix,
     type ResourceTranslation,
   } from "$lib/data/resources.js";
   import Button from "./button.svelte";
@@ -17,6 +18,7 @@
     label,
     limit,
     required = false,
+    requireEnglish,
     multiline = false,
     class: className,
   }: {
@@ -24,13 +26,14 @@
     label: string;
     limit: number;
     required?: boolean;
+    requireEnglish: boolean;
     multiline?: boolean;
     class?: string;
   } = $props();
 
   const uid = $props.id();
   const languages = [
-    "en", "ko", "ja", "zh", "zh-Hans", "zh-Hant", "zh-CN", "zh-TW", "de", "el", "es", "fr",
+    "en", "ko", "ja", "zhs", "zh", "zh-Hans", "zh-Hant", "zh-CN", "zh-TW", "de", "el", "es", "fr",
     "id", "it", "pl", "pt", "pt-BR", "ru", "th", "tl", "tr", "vi",
   ];
   const english = { locale: "en", text: "" };
@@ -48,14 +51,15 @@
   const inputClass = "bg-background focus-visible:ring-ring/50 min-w-0 w-full rounded-xl border px-3 text-sm outline-none focus-visible:ring-2";
   const addLabel = $derived(t("resources.addTextTranslation", [label]));
 
-  function write(next: ResourceTranslation[]) {
-    value = serializeResourceTranslations(parsed?.prefix ?? "", next);
+  function write(next: ResourceTranslation[], prefix = parsed?.prefix ?? "") {
+    value = serializeResourceTranslations(prefix, next);
   }
 
   async function addLanguage() {
     if (!nextLocale) return;
-    const next = [...(rows ?? [{ locale: "en", text: value }]), { locale: nextLocale, text: "" }];
-    write(next);
+    const { prefix, expression } = splitResourceTextPrefix(value);
+    const next = [...(rows ?? [{ locale: "en", text: expression }]), { locale: nextLocale, text: "" }];
+    write(next, prefix);
     await tick();
     document.getElementById(`${uid}-${next.length - 1}`)?.focus();
   }
@@ -92,7 +96,7 @@
       {#each rows as row, index (index)}
         <div class="flex items-start gap-2">
           {#if row.locale === "en"}
-            <span class="bg-muted flex h-10 w-20 shrink-0 items-center rounded-xl px-3 text-sm">en *</span>
+            <span class="bg-muted flex h-10 w-20 shrink-0 items-center rounded-xl px-3 text-sm">en{requireEnglish ? " *" : ""}</span>
           {:else}
             <select value={row.locale} aria-label={t("resources.translationLanguage", [label, row.locale])}
               onchange={(event) => update(index, { locale: event.currentTarget.value })}
@@ -103,7 +107,7 @@
             </select>
           {/if}
           <div class="min-w-0 flex-1">
-            {@render field(`${uid}-${index}`, row.text, (text) => update(index, { text }), row.locale === "en",
+            {@render field(`${uid}-${index}`, row.text, (text) => update(index, { text }), row.locale === "en" && requireEnglish,
               t("resources.translationText", [label, row.locale]))}
             <CharCount value={row.text} max={limit} class="block text-right" />
           </div>

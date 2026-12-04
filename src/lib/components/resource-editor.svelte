@@ -274,6 +274,7 @@
                 limit={limits.text[`resource_${field}`]}
                 multiline={field === "description"}
                 required={field === "title"}
+                requireEnglish={changes[field] !== undefined}
                 class={field === "description" ? "sm:col-span-2" : undefined}
               />
             {/each}
@@ -339,7 +340,8 @@
           {/if}
           {#each tags as tag, index (index)}
             <div class="grid items-start gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
-              <ResourceLocalizedInput bind:value={tag.title} label={t("resources.tagTitle")} limit={limits.text.resource_title} />
+              <ResourceLocalizedInput bind:value={tag.title} label={t("resources.tagTitle")} limit={limits.text.resource_title}
+                requireEnglish={changes.tags !== undefined} />
               <label class="space-y-1.5">
                 <span class="block text-sm font-medium">{t("resources.tagIcon")}</span>
                 <input type="text" bind:value={tag.icon} list={iconListId} maxlength="100" class={inputClass} />
