@@ -53,14 +53,19 @@ export const normalizeResourceLocale = (tag: string): string => tag.trim().toLow
 
 export type ResourceTranslation = { locale: string; text: string };
 
-export function parseResourceTranslations(text: string): { prefix: string; rows: ResourceTranslation[] } | null {
+export function splitResourceTextPrefix(text: string): { prefix: string; expression: string } {
   // Keep Sonolus text functions that wrap the localized argument.
   let expression = text;
   while (expression.startsWith("#") && !expression.startsWith(LOCALIZE)) {
     const colon = expression.indexOf(":");
-    if (colon === -1 || expression.slice(0, colon) === "##") return null;
+    if (colon === -1 || expression.slice(0, colon) === "##") break;
     expression = expression.slice(colon + 1);
   }
+  return { prefix: text.slice(0, text.length - expression.length), expression };
+}
+
+export function parseResourceTranslations(text: string): { prefix: string; rows: ResourceTranslation[] } | null {
+  const { prefix, expression } = splitResourceTextPrefix(text);
   if (!expression.startsWith(LOCALIZE)) return null;
   try {
     const translations: unknown = JSON.parse(expression.slice(LOCALIZE.length));
@@ -68,7 +73,7 @@ export function parseResourceTranslations(text: string): { prefix: string; rows:
     const entries = Object.entries(translations);
     if (!entries.length || entries.some(([locale, value]) => !locale || typeof value !== "string")) return null;
     return {
-      prefix: text.slice(0, text.length - expression.length),
+      prefix,
       rows: entries.map(([locale, text]) => ({ locale, text })),
     };
   } catch {
