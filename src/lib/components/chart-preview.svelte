@@ -6,6 +6,7 @@
   import Sheet from "./sheet.svelte";
   import PreviewResourcesDialog from "./preview-resources-dialog.svelte";
   import TapIndicatorsDialog from "./tap-indicators-dialog.svelte";
+  import EngineSettingsDialog from "./engine-settings-dialog.svelte";
   import {
     ChartPreview,
     DEFAULT_TAP_INDICATORS,
@@ -13,6 +14,7 @@
     readTapIndicators,
     saveTapIndicators,
     type ChartPreviewProps,
+    type EngineState,
     type ReplayFiles,
   } from "$lib/chart-preview";
   import type { TapIndicators } from "@untitledcharts/sonolus-next-rush-preview";
@@ -42,6 +44,8 @@
   } from "$lib/icons.js";
 
   const SETTINGS_KEY = "unch:preview-settings-v3";
+  const ENGINE_SETTINGS_KEY = "unch:engine-settings-v1";
+  const EFFECT_OPTIONS = ["#NOTE_EFFECT", "#LANE_EFFECT", "#SLOT_EFFECT"];
 
   let {
     chartUrl,
@@ -95,6 +99,10 @@
   let muted = $state(false);
   let tapIndicators = $state<TapIndicators>({ ...DEFAULT_TAP_INDICATORS });
   let tapIndicatorsOpen = $state(false);
+  // engine options picked in the engine settings, kept for every preview and replay
+  let engineSettings = $state<Record<string, number>>({});
+  let engine = $state<EngineState | null>(null);
+  let engineSettingsOpen = $state(false);
   let settingsLoaded = false;
 
   // the official engines, skins, effects and particles Sonolus offers, the choice is kept in a cookie
@@ -199,6 +207,19 @@
   function resetSettings() {
     noteSpeed = DEFAULTS.noteSpeed;
     showEffects = DEFAULTS.showEffects;
+    engineSettings = {};
+  }
+
+  // scroll speed has its own control, the rest are kept by name
+  function applyEngineSettings(changes: Record<string, number>) {
+    const { "#NOTE_SPEED": speed, ...rest } = changes;
+    if (speed !== undefined) noteSpeed = Math.min(12, Math.max(1, speed));
+    engineSettings = { ...engineSettings, ...rest };
+  }
+
+  // the hit effects toggle takes the effect options back from the engine settings
+  function clearEffectSettings() {
+    engineSettings = Object.fromEntries(Object.entries(engineSettings).filter(([name]) => !EFFECT_OPTIONS.includes(name)));
   }
 
   // the preview takes over from any song bar or card that was playing, and vice versa
@@ -235,6 +256,16 @@
     if (settingsLoaded) saveTapIndicators(snapshot);
   });
 
+  $effect(() => {
+    const snapshot = $state.snapshot(engineSettings);
+    if (!settingsLoaded) return;
+    try {
+      localStorage.setItem(ENGINE_SETTINGS_KEY, JSON.stringify(snapshot));
+    } catch {
+      void 0;
+    }
+  });
+
   onMount(() => {
     void loadResources();
     try {
@@ -247,6 +278,16 @@
       void 0;
     }
     tapIndicators = readTapIndicators();
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(ENGINE_SETTINGS_KEY) ?? "null");
+      if (saved && typeof saved === "object") {
+        engineSettings = Object.fromEntries(
+          Object.entries(saved).filter((entry): entry is [string, number] => typeof entry[1] === "number" && Number.isFinite(entry[1])),
+        );
+      }
+    } catch {
+      void 0;
+    }
     settingsLoaded = true;
 
     const onFs = () => {
@@ -352,7 +393,7 @@
 
   <label class="flex cursor-pointer items-center justify-between gap-3 border-t border-white/10 pt-3">
     <span class="text-sm">{t("preview.hitEffects")}</span>
-    <input type="checkbox" bind:checked={showEffects} class="toggle toggle-primary toggle-sm" />
+    <input type="checkbox" bind:checked={showEffects} onchange={clearEffectSettings} class="toggle toggle-primary toggle-sm" />
   </label>
 
   <button
@@ -362,6 +403,16 @@
     class="flex w-full items-center justify-between gap-3 border-t border-white/10 pt-3 text-left disabled:opacity-50"
   >
     <span class="text-sm">{t("preview.resources")}</span>
+    <RiArrowRightSLine class="size-4 text-white/60" />
+  </button>
+
+  <button
+    type="button"
+    onclick={() => (engineSettingsOpen = true)}
+    disabled={!engine}
+    class="flex w-full items-center justify-between gap-3 border-t border-white/10 pt-3 text-left disabled:opacity-50"
+  >
+    <span class="text-sm">{t("generic.engineSettings")}</span>
     <RiArrowRightSLine class="size-4 text-white/60" />
   </button>
 
@@ -431,9 +482,11 @@
         bind:progress
         {noteSpeed}
         {showEffects}
+        {engineSettings}
         {muted}
         lazy
         onError={(message) => console.error("Chart preview failed:", message)}
+        onEngine={(value) => (engine = value)}
       />
     {/key}
   </div>
@@ -641,4 +694,8 @@
 
 {#if replay}
   <TapIndicatorsDialog bind:open={tapIndicatorsOpen} bind:settings={tapIndicators} />
+{/if}
+
+{#if engine}
+  <EngineSettingsDialog bind:open={engineSettingsOpen} {engine} onapply={applyEngineSettings} onreset={resetSettings} />
 {/if}

@@ -6,7 +6,7 @@
       "name": "my-app",
       "dependencies": {
         "@tailwindcss/vite": "^4.3.0",
-        "@untitledcharts/sonolus-next-rush-preview": "https://github.com/UntitledCharts/sonolus-next-rush-preview/releases/download/v0.5.2/untitledcharts-sonolus-next-rush-preview-0.5.2.tgz",
+        "@untitledcharts/sonolus-next-rush-preview": "https://github.com/UntitledCharts/sonolus-next-rush-preview/releases/download/v0.5.3/untitledcharts-sonolus-next-rush-preview-0.5.3.tgz",
         "tailwindcss": "^4.3.0",
         "wavesurfer.js": "^7.12.8",
       },
@@ -250,7 +250,7 @@
 
     "@types/trusted-types": ["@types/trusted-types@2.0.7", "", {}, "sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw=="],
 
-    "@untitledcharts/sonolus-next-rush-preview": ["@untitledcharts/sonolus-next-rush-preview@https://github.com/UntitledCharts/sonolus-next-rush-preview/releases/download/v0.5.2/untitledcharts-sonolus-next-rush-preview-0.5.2.tgz", {}, "sha512-qMpan7HFLzbVsEMKwuazMFImYrto075RKMPp21Ch8M7YXYhZlBDh5eIbG8Q9JHqDtRWnjnikQClNeRqwRb55Zw=="],
+    "@untitledcharts/sonolus-next-rush-preview": ["@untitledcharts/sonolus-next-rush-preview@https://github.com/UntitledCharts/sonolus-next-rush-preview/releases/download/v0.5.3/untitledcharts-sonolus-next-rush-preview-0.5.3.tgz", {}, "sha512-naSBhe+blKL1rNvIE4jHXTvrqKieL1IrSV7OrR7VCx2AOWGmubItqqLE0qYODdMjBSF/TsNgwuUWEzM0klMY+w=="],
 
     "acorn": ["acorn@8.16.0", "", { "bin": { "acorn": "bin/acorn" } }, "sha512-UVJyE9MttOsBQIDKw1skb9nAwQuR5wuGD3+82K6JgJlm/Y+KI92oNsMNGZCYdDsVtRHSak0pcV5Dno5+4jh9sw=="],
 

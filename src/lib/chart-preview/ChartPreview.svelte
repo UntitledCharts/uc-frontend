@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import type { PreviewSource, WatchPreview } from "@untitledcharts/sonolus-next-rush-preview";
-  import { PREVIEW_START, type ChartPreviewProps, type PreviewResources } from "./types";
+  import { PREVIEW_START, type ChartPreviewProps, type EngineState, type PreviewResources } from "./types";
   import { DEFAULT_TAP_INDICATORS } from "./tap-indicators";
 
   let {
@@ -18,18 +18,25 @@
     progress = $bindable(0),
     noteSpeed = 10.5,
     showEffects = true,
+    engineSettings = {},
     muted = false,
     lazy = false,
     class: className = "",
     onReady,
     onError,
+    onEngine,
   }: ChartPreviewProps = $props();
 
-  type Package = { wasm: string; create: typeof WatchPreview.create; worker: () => Worker };
+  type Package = {
+    wasm: string;
+    create: typeof WatchPreview.create;
+    worker: () => Worker;
+    translate: EngineState["translate"];
+  };
   type ChartFiles = Pick<PreviewSource, "level" | "bgm" | "background" | "replay">;
   type EngineFiles = Pick<PreviewSource, "watch" | "configuration" | "rom" | "skin" | "particle" | "effect">;
 
-  const rebuildDelay = 250;
+  const optionsDelay = 250;
 
   let canvas = $state<HTMLCanvasElement>();
   let player: WatchPreview | undefined;
@@ -43,6 +50,10 @@
   let reportedPlaying = false;
   let readyOnce = false;
   let rebuildTimer: ReturnType<typeof setTimeout> | undefined;
+  // the options the current player was built or last updated with
+  let applied: Record<string, number> = {};
+  let updating = Promise.resolve();
+  let translate: EngineState["translate"] | undefined;
 
   const bytes = async (url: string) => {
     const response = await fetch(url);
@@ -57,7 +68,7 @@
   };
 
   const loadPackage = async (): Promise<Package> => {
-    const [{ WatchPreview }, { default: wasm }, { default: PreviewWorker }] = await Promise.all([
+    const [{ WatchPreview, translateEngineText }, { default: wasm }, { default: PreviewWorker }] = await Promise.all([
       import("@untitledcharts/sonolus-next-rush-preview"),
       import("@untitledcharts/sonolus-next-rush-preview/wasm?url"),
       import("@untitledcharts/sonolus-next-rush-preview/worker?worker"),
@@ -66,6 +77,7 @@
       wasm,
       create: (canvas, source, options) => WatchPreview.create(canvas, source, options),
       worker: () => new PreviewWorker(),
+      translate: translateEngineText,
     };
   };
 
@@ -107,8 +119,10 @@
     engineFiles = loadEngine(files);
   };
 
-  const engineOptions = () => {
+  // a replay keeps the speed it was recorded at
+  const engineOptions = (): Record<string, number> => {
     const effects = showEffects ? 1 : 0;
+    const picked = Object.entries(engineSettings).filter(([name]) => !(replay && name === "#SPEED"));
     return {
       ...untrack(() => resources?.options),
       "#NOTE_SPEED": Math.min(12, Math.max(1, noteSpeed)),
@@ -116,7 +130,39 @@
       "#NOTE_EFFECT": effects,
       "#LANE_EFFECT": effects,
       "#SLOT_EFFECT": effects,
+      ...Object.fromEntries(picked),
     };
+  };
+
+  const report = (next: WatchPreview) => {
+    if (next !== player || !translate) return;
+    duration = next.duration;
+    onEngine?.({
+      options: next.engineOptions,
+      categories: next.optionCategories,
+      values: next.getOptions(),
+      available: Object.fromEntries(next.engineOptions.map((option) => [option.name, next.isOptionAvailable(option.name)])),
+      translate,
+    });
+  };
+
+  // changed values apply in place, a dropped one has to go back to what the engine or replay would pick
+  const update = async (options: Record<string, number>) => {
+    const current = player;
+    if (!current) return;
+    if (Object.keys(applied).some((name) => !Object.hasOwn(options, name))) {
+      void build(current.currentTime);
+      return;
+    }
+    const known = new Set(current.engineOptions.map((option) => option.name));
+    const changes = Object.entries(options).filter(([name, value]) => known.has(name) && applied[name] !== value);
+    applied = options;
+    if (!changes.length) return;
+    try {
+      await current.setOptions(Object.fromEntries(changes));
+    } catch (error) {
+      if (current === player) onError?.(message(error));
+    }
   };
 
   const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -126,6 +172,7 @@
   const fail = (error: unknown) => {
     player?.dispose();
     player = undefined;
+    onEngine?.(null);
     playing = false;
     reportedPlaying = false;
     const text = message(error);
@@ -153,6 +200,7 @@
     next.addEventListener("error", (event) => {
       if (next === player) fail((event as CustomEvent).detail);
     });
+    next.addEventListener("optionschange", () => report(next));
   };
 
   const build = async (at: number) => {
@@ -160,8 +208,9 @@
     const loading = Promise.all([pkg, chartFiles, engineFiles]);
     const current = ++generation;
     try {
-      const [{ wasm, create, worker }, chart, engine] = await loading;
+      const [{ wasm, create, worker, translate: text }, chart, engine] = await loading;
       if (current !== generation) return;
+      translate = text;
       // the old player kept going while the files loaded
       const position = player?.currentTime ?? at;
       const old = player;
@@ -169,9 +218,10 @@
       old?.dispose();
       status = "loading";
       progress = 0;
+      const options = engineOptions();
       const next = await create(
         canvas,
-        { ...chart, ...engine, wasm, runtime: { options: engineOptions() } },
+        { ...chart, ...engine, wasm, runtime: { options } },
         {
           worker: worker(),
           tapIndicators: $state.snapshot(untrack(() => tapIndicators)),
@@ -185,11 +235,12 @@
         return;
       }
       player = next;
+      applied = options;
       // it starts paused, the old one's state went with it
       reportedPlaying = false;
       attach(next);
       next.muted = muted;
-      duration = next.duration;
+      report(next);
       if (position > PREVIEW_START) next.seek(position);
       status = "ready";
       if (!readyOnce) {
@@ -270,13 +321,12 @@
   });
 
   $effect(() => {
-    engineOptions();
+    const options = engineOptions();
     if (untrack(() => status) !== "ready") return;
     clearTimeout(rebuildTimer);
     rebuildTimer = setTimeout(() => {
-      const at = player?.currentTime ?? time;
-      void build(at);
-    }, rebuildDelay);
+      updating = updating.then(() => update(options));
+    }, optionsDelay);
   });
 
   onMount(() => () => {
@@ -284,6 +334,7 @@
     generation += 1;
     player?.dispose();
     player = undefined;
+    onEngine?.(null);
   });
 </script>
 

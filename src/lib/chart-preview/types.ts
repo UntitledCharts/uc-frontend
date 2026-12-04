@@ -1,4 +1,4 @@
-import type { TapIndicators } from "@untitledcharts/sonolus-next-rush-preview";
+import type { EngineOption, TapIndicators } from "@untitledcharts/sonolus-next-rush-preview";
 
 // urls of the engine and the skin, particle and sound effect it plays with
 export type PreviewResources = {
@@ -14,6 +14,15 @@ export type PreviewResources = {
 
 // the renderer starts two seconds before the chart
 export const PREVIEW_START = -2;
+
+// the loaded engine's options as they stand, with the renderer's localization for their text
+export type EngineState = {
+  options: readonly EngineOption[];
+  categories: readonly { name: string; title: string }[];
+  values: Record<string, number>;
+  available: Record<string, boolean>;
+  translate: (text: string, language: string, fallback?: string) => string;
+};
 
 // urls of a recorded play's ReplayData and ReplayConfiguration
 export type ReplayFiles = { data: string; configuration: string };
@@ -35,9 +44,13 @@ export type ChartPreviewProps = {
   progress?: number;
   noteSpeed?: number;
   showEffects?: boolean;
+  // option values picked by name, applied over everything else except a replay's speed
+  engineSettings?: Record<string, number>;
   muted?: boolean;
   lazy?: boolean;
   class?: string;
   onReady?: () => void;
   onError?: (message: string) => void;
+  // null until an engine has loaded
+  onEngine?: (engine: EngineState | null) => void;
 };

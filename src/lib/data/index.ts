@@ -15,3 +15,4 @@ export * from "./reports.js";
 export * from "./connections.js";
 export * from "./resources.js";
 export * from "./preview-resources.js";
+export * from "./engine-options.js";

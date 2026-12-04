@@ -138,7 +138,8 @@
     "size": "Size",
     "opacity": "Opacity",
     "color": "Color",
-    "outline": "Outline"
+    "outline": "Outline",
+    "engineSettings": "Engine settings"
   },
   "ads": {
     "advertisement": "Advertisement"
@@ -943,6 +944,7 @@
     "scrollSpeed": "Scroll speed",
     "hitEffects": "Hit effects",
     "resources": "Resources",
+    "optionUnavailable": "Doesn't apply to this preview",
     "preview": "Preview",
     "slower": "Slower",
     "faster": "Faster",

@@ -83,6 +83,23 @@ export function saveSelection(selection: PreviewSelection, defaults: PreviewSele
 }
 
 // straight from the CDN, which allows the site's origin, null when a file is missing
+// the engine's settings move some option defaults, as Sonolus shows them
+function engineDefaults(engine: Resource): Record<string, number> {
+  const options: Record<string, number> = {};
+  for (const [name, override] of Object.entries(record(engine.settings.config_overrides))) {
+    const value = record(override).def;
+    if (typeof value === "number") options[name] = value;
+  }
+  return options;
+}
+
+// the configuration of an engine found by name or alias, with the defaults its settings move
+export function engineConfiguration(list: Resource[], name: string): { url: string; defaults: Record<string, number> } | null {
+  const engine = find(list, "engine", name);
+  const url = engine?.files.configuration;
+  return engine && url ? { url, defaults: engineDefaults(engine) } : null;
+}
+
 export function previewResources(list: Resource[], selection: PreviewSelection): PreviewResources | null {
   const engine = find(list, "engine", selection.engine);
   const skin = find(list, "skin", selection.skin);
@@ -100,12 +117,7 @@ export function previewResources(list: Resource[], selection: PreviewSelection):
   const effectAudio = file(effect, "audio");
   if (!watch || !configuration || !skinData || !skinTexture || !particleData || !particleTexture || !effectData || !effectAudio)
     return null;
-  // the engine's settings move some option defaults, as Sonolus shows them
-  const options: Record<string, number> = {};
-  for (const [name, override] of Object.entries(record(engine.settings.config_overrides))) {
-    const value = record(override).def;
-    if (typeof value === "number") options[name] = value;
-  }
+  const options = engineDefaults(engine);
   return {
     watch,
     configuration,

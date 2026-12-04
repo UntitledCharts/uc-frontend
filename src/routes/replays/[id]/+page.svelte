@@ -11,6 +11,7 @@
   import AdSlot from "$lib/components/ad-slot.svelte";
   import ReportDialog from "$lib/components/report-dialog.svelte";
   import ChartPreview from "$lib/components/chart-preview.svelte";
+  import ReplayEngineSettings from "$lib/components/replay-engine-settings.svelte";
   import { session } from "$lib/state/session.svelte";
   import { cn } from "$lib/utils.js";
   import {
@@ -188,6 +189,12 @@
             <dd class="truncate text-sm font-semibold leading-7">{score.engine}</dd>
           </div>
         </dl>
+
+        {#if score.replay}
+          {#key data.name}
+            <ReplayEngineSettings configuration={score.replay.configuration} engine={score.engine} />
+          {/key}
+        {/if}
       </section>
     {:else}
       <p class="text-muted-foreground rounded-2xl border px-4 py-6 text-sm">{t("replay.scoreNotFound")}</p>
