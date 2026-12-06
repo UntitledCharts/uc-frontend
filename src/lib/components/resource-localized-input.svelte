@@ -40,23 +40,37 @@
   let prefix = $state("");
   let rows = $state<ResourceTranslation[] | null>(null);
   let written: string | undefined;
+  // the value as loaded, given back unchanged when the rows come back to what it holds
+  let original = "";
+  let originalShown = "";
 
-  function read(text: string) {
-    written = text;
+  const isEnglish = (locale: string) => resourceTranslationLocale(locale) === "en";
+
+  function parse(text: string) {
     const parsed = parseResourceTranslations(text);
     prefix = parsed?.prefix ?? "";
-    // a missing English row goes first, and is only saved once it has text
-    rows = parsed && (parsed.rows.some(({ locale }) => locale === "en") ? parsed.rows : [{ locale: "en", text: "" }, ...parsed.rows]);
+    // a stored en-US counts as the English row; with none, an empty one goes first and is only saved once it has text
+    rows = parsed && (parsed.rows.some(({ locale }) => isEnglish(locale)) ? parsed.rows : [{ locale: "en", text: "" }, ...parsed.rows]);
   }
 
   // follow value when it changes from outside, such as loading or saving the resource
   $effect.pre(() => {
-    if (value !== written) read(value);
+    if (value === written) return;
+    written = original = value;
+    const parsed = parseResourceTranslations(value.trim());
+    originalShown = parsed ? serializeResourceTranslations(parsed.prefix, parsed.rows) : value;
+    parse(value.trim());
   });
 
+  // the exact en row, or else the first row in another English locale such as en-US
+  const englishIndex = $derived.by(() => {
+    if (!rows) return -1;
+    const exact = rows.findIndex(({ locale }) => locale === "en");
+    return exact === -1 ? rows.findIndex(({ locale }) => isEnglish(locale)) : exact;
+  });
   // shown with English first, each keeping its index in rows
   const shown = $derived(
-    rows?.map((row, index) => ({ row, index })).sort((a, b) => Number(b.row.locale === "en") - Number(a.row.locale === "en")),
+    rows?.map((row, index) => ({ row, index })).sort((a, b) => Number(b.index === englishIndex) - Number(a.index === englishIndex)),
   );
   const options = $derived([...new Set([...languages, ...(rows?.map(({ locale }) => locale) ?? [])])]);
   const occupied = $derived(new Set(rows?.map(({ locale }) => resourceTranslationLocale(locale))));
@@ -72,7 +86,9 @@
 
   function write(next: ResourceTranslation[]) {
     rows = next;
-    written = value = serializeResourceTranslations(prefix, next);
+    const text = serializeResourceTranslations(prefix, next);
+    // adding a language and removing it again, or leaving it empty, gives back the loaded value as it was
+    written = value = text === originalShown ? original : text;
   }
 
   async function addLanguage() {
@@ -93,19 +109,28 @@
 
   function remove(index: number) {
     if (!rows) return;
-    const next = rows.length === 1 ? rows : rows.filter((_, current) => current !== index);
-    if (next.length > 1) {
-      write(next);
+    if (rows.length > 2) {
+      write(rows.filter((_, current) => current !== index));
       return;
     }
-    // back to a single plain field once only English is left
+    // back to a single plain field once only English is left, unless that would change how it reads
+    const english = rows.length === 1 ? rows[0] : rows[1 - index];
+    const text = rows.length === 1 ? prefix + english.text : serializeResourceTranslations(prefix, [english]);
+    if (parseResourceTranslations(text)) {
+      write([english]);
+      return;
+    }
     rows = null;
-    written = value = prefix + next[0].text;
+    written = value = text;
   }
 
   function typePlain(text: string) {
-    // pasted ##LOCALIZE text opens as rows, so its English row can be required like any other
-    if (parseResourceTranslations(text)) read(text);
+    // pasted ##LOCALIZE text opens as rows, as it is sent trimmed, so its English row can be required like any other
+    const trimmed = text.trim();
+    if (parseResourceTranslations(trimmed)) {
+      parse(trimmed);
+      text = trimmed;
+    }
     written = value = text;
   }
 </script>
@@ -130,8 +155,8 @@
     <div class="space-y-2">
       {#each shown ?? [] as { row, index } (index)}
         <div class="flex items-start gap-2">
-          {#if row.locale === "en"}
-            <span class="bg-muted flex h-10 w-20 shrink-0 items-center rounded-xl px-3 text-sm">en{requireEnglish ? " *" : ""}</span>
+          {#if index === englishIndex}
+            <span class="bg-muted flex h-10 w-20 shrink-0 items-center rounded-xl px-3 text-sm">{row.locale}{requireEnglish ? " *" : ""}</span>
           {:else}
             <select value={row.locale} aria-label={t("resources.translationLanguage", [label, row.locale])}
               onchange={(event) => update(index, { locale: event.currentTarget.value })}
@@ -142,11 +167,11 @@
             </select>
           {/if}
           <div class="min-w-0 flex-1">
-            {@render field(`${uid}-${index}`, row.text, (text) => update(index, { text }), row.locale === "en" && requireEnglish,
+            {@render field(`${uid}-${index}`, row.text, (text) => update(index, { text }), index === englishIndex && requireEnglish,
               t("resources.translationText", [label, row.locale]))}
             <CharCount value={row.text} max={limit} class="block text-right" />
           </div>
-          {#if row.locale !== "en" || rows.length === 1}
+          {#if index !== englishIndex || rows.length === 1}
             {@const removeLabel = rows.length === 1 ? t("resources.usePlainText") : t("resources.removeTextTranslation", [row.locale])}
             <Button variant="ghost" size="icon" class="shrink-0 rounded-xl" onclick={() => remove(index)}
               aria-label={removeLabel} title={removeLabel}>

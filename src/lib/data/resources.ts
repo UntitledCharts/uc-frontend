@@ -97,19 +97,14 @@ export function parseResourceTranslations(text: string): { prefix: string; rows:
 }
 
 // Untranslated rows are left out, so Sonolus falls back to English for them instead of showing blank text,
-// and English alone stays plain text since that is what every locale would show.
+// and English alone stays plain text since that is what every locale would show. English starting with # stays
+// wrapped, since plain it would read as a Sonolus text key.
 export function serializeResourceTranslations(prefix: string, rows: ResourceTranslation[]): string {
   const filled = rows.filter(({ text }) => text !== "");
-  if (filled.every(({ locale }) => locale === "en")) return prefix + (filled[0]?.text ?? "");
+  if (!filled.length) return prefix;
+  if (filled.length === 1 && filled[0].locale === "en" && !filled[0].text.startsWith("#")) return prefix + filled[0].text;
   return prefix + LOCALIZE + JSON.stringify(Object.fromEntries(filled.map(({ locale, text }) => [locale, text])));
 }
-
-// Text as it is shown, so an untranslated row or an English-only ##LOCALIZE doesn't count as a change.
-// Order is kept, since it decides the fallback when there is no English.
-export const canonicalResourceText = (text: string): string => {
-  const parsed = parseResourceTranslations(text);
-  return parsed ? serializeResourceTranslations(parsed.prefix, parsed.rows) : text;
-};
 
 export function localizedResourceText(text: string, locale: string): string {
   const exact = normalizeResourceLocale(locale);
@@ -125,6 +120,7 @@ export function localizedResourceText(text: string, locale: string): string {
       ?? pick((tag) => normalizeResourceLocale(tag) === sonolus)
       ?? pick((tag) => resourceTranslationLocale(tag) === sonolus)
       ?? pick((tag) => tag === "en")
+      ?? pick((tag) => resourceTranslationLocale(tag) === "en")
       ?? pick(() => true)
       ?? rows[0].text;
   }

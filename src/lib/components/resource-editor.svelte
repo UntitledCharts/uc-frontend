@@ -11,7 +11,6 @@
     deleteResource,
     fetchOfficialResources,
     fetchResource,
-    canonicalResourceText,
     localizedResourceText,
     normalizeResourceLocale,
     resourceFailure,
@@ -86,7 +85,7 @@
     resource = found;
     itemName = found.name;
     values = { title: found.title, subtitle: found.subtitle, description: found.description, author: found.author };
-    tags = found.tags.map((tag) => ({ ...tag, key: nextTagKey++, original: canonicalResourceText(tag.title) }));
+    tags = found.tags.map((tag) => ({ ...tag, key: nextTagKey++, original: tag.title }));
     for (const field of DEFAULT_FIELDS) defaults[field] = defaultValue(found, field);
     isDefault = found.settings.is_default === true;
     const locales = found.settings.skin_locales;
@@ -125,18 +124,15 @@
   ));
   const normalizedTags = $derived(tags.map(({ title, icon }) => ({ title: title.trim(), icon: icon.trim() })));
   const invalidTags = $derived(normalizedTags.some(({ title, icon }) => !title && !icon));
-  // compared as Sonolus reads them, so reordering translations or adding and removing an empty one isn't a change
-  const comparableTags = (list: ResourceTag[]) =>
-    JSON.stringify(list.map(({ title, icon }) => ({ title: canonicalResourceText(title), icon })));
   // only a tag title that was written or edited needs English, not every title once any tag changes
-  const tagTitleEdited = (tag: (typeof tags)[number]) => tag.original !== canonicalResourceText(tag.title.trim());
+  const tagTitleEdited = (tag: (typeof tags)[number]) => tag.original !== tag.title.trim();
   const changes = $derived.by(() => {
     const out: ResourceChanges = {};
     if (!resource || itemName !== resource.name) out.name = itemName;
     for (const field of TEXT_FIELDS) {
-      if (!resource || canonicalResourceText(values[field].trim()) !== canonicalResourceText(resource[field])) out[field] = values[field];
+      if (!resource || values[field].trim() !== resource[field]) out[field] = values[field];
     }
-    if (!resource || comparableTags(normalizedTags) !== comparableTags(resource.tags)) out.tags = normalizedTags;
+    if (!resource || JSON.stringify(normalizedTags) !== JSON.stringify(resource.tags)) out.tags = normalizedTags;
     if (kind === "engine" && resource && catalog) {
       const settings: Record<string, unknown> = {};
       for (const field of DEFAULT_FIELDS) {
