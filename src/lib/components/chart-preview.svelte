@@ -248,9 +248,20 @@
     return true;
   }
 
+  // With every candidate found unavailable, Try again starts over from the first default skin, since what failed
+  // may load now. Only Try again does this, so it never repeats on its own.
+  function startSkinsOver() {
+    const current = selection;
+    if (!current || pickedSkin || !unavailableSkins.has(current.skin)) return;
+    unavailableSkins = new Set();
+    skinFailures.clear();
+    const first = resourceList && defaultSelection(resourceList, i18n.lang)?.skin;
+    if (first && first !== current.skin) selection = { ...current, skin: first };
+  }
+
   function retry() {
     if (resourcesMissing) void loadResources();
-    else useNextSkin();
+    else if (!useNextSkin()) startSkinsOver();
     playing = false;
     status = "idle";
     attempt += 1;
