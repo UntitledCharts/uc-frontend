@@ -147,13 +147,17 @@
 </script>
 
 {#snippet field(id: string, text: string, updateText: (value: string) => void, needed: boolean, accessibleName?: string)}
+  <!-- required alone lets text of only spaces through, which is saved as no text -->
+  {@const blank = (element: HTMLInputElement | HTMLTextAreaElement) =>
+    element.setCustomValidity(needed && !text.trim() ? t("generic.required", [accessibleName ?? label]) : "")}
   {#if multiline}
     <textarea id={id} value={text} oninput={(event) => updateText(event.currentTarget.value)}
       required={needed} aria-label={accessibleName} maxlength="20000" rows="3"
+      {@attach blank}
       class={cn(inputClass, "py-2")}></textarea>
   {:else}
     <input id={id} type="text" value={text} oninput={(event) => updateText(event.currentTarget.value)}
-      required={needed} aria-label={accessibleName} maxlength="20000" class={cn(inputClass, "h-10")} />
+      required={needed} aria-label={accessibleName} maxlength="20000" class={cn(inputClass, "h-10")} {@attach blank} />
   {/if}
 {/snippet}
 

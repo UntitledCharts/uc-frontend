@@ -100,7 +100,8 @@ export function parseResourceTranslations(text: string): { prefix: string; rows:
 // and English alone stays plain text since that is what every locale would show. English starting with #, after any
 // spaces, stays wrapped, since plain (and trimmed when saved) it would read as a text key or a ##LOCALIZE expression.
 export function serializeResourceTranslations(prefix: string, rows: ResourceTranslation[]): string {
-  const filled = rows.filter(({ text }) => text !== "");
+  // text that is only spaces counts as untranslated too, so it never stands in as a blank translation
+  const filled = rows.filter(({ text }) => text.trim() !== "");
   if (!filled.length) return prefix;
   if (filled.length === 1 && filled[0].locale === "en" && !filled[0].text.trimStart().startsWith("#")) return prefix + filled[0].text;
   return prefix + LOCALIZE + JSON.stringify(Object.fromEntries(filled.map(({ locale, text }) => [locale, text])));

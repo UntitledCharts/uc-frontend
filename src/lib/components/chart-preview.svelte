@@ -20,7 +20,6 @@
   import type { TapIndicators } from "@untitledcharts/sonolus-next-rush-preview";
   import { i18n } from "$lib/i18n.svelte.js";
   import {
-    configuredSkin,
     defaultSelection,
     fetchOfficialResources,
     previewResources,
@@ -182,11 +181,6 @@
 
   function retry() {
     if (resourcesMissing) void loadResources();
-    // a localized default skin that failed to load gives way to the engine's own skin, without saving the change
-    else if (resourceList && selection && defaults && selection.skin === defaults.skin) {
-      const skin = configuredSkin(resourceList, selection.engine);
-      if (skin && skin !== selection.skin) selection = { ...selection, skin };
-    }
     playing = false;
     status = "idle";
     attempt += 1;
