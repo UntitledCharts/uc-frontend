@@ -133,9 +133,11 @@ function savedSelection(): Record<string, unknown> {
 }
 
 // the defaults aren't saved, so they follow whatever Sonolus defaults to later
-export function saveSelection(selection: PreviewSelection, defaults: PreviewSelection | null): void {
+// The skin only when it was chosen, so a default skin kept after failing isn't pinned for later visits.
+export function saveSelection(selection: PreviewSelection, defaults: PreviewSelection | null, skinChosen: boolean): void {
   // each kind on its own, so one changed kind doesn't pin the default of the others
-  const chosen = Object.fromEntries(PREVIEW_RESOURCE_KINDS.filter((kind) => selection[kind] !== defaults?.[kind]).map((kind) => [kind, selection[kind]]));
+  const kept = PREVIEW_RESOURCE_KINDS.filter((kind) => selection[kind] !== defaults?.[kind] && (kind !== "skin" || skinChosen));
+  const chosen = Object.fromEntries(kept.map((kind) => [kind, selection[kind]]));
   const same = Object.keys(chosen).length === 0;
   const value = same ? "" : encodeURIComponent(JSON.stringify(chosen));
   document.cookie = `${COOKIE}=${value}; path=/; max-age=${same ? 0 : YEAR}; samesite=lax`;

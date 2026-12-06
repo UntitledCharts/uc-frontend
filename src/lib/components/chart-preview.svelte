@@ -136,20 +136,29 @@
     }
     resourceList = list;
     selection = readSelection(list, i18n.lang);
+    // a saved skin is a choice only when it isn't the default, as older cookies saved every kind
+    pickedSkin = isSavedSkin(list, selection?.skin ?? "") && selection?.skin !== defaultSelection(list, i18n.lang)?.skin;
   }
 
   function applyResources(next: PreviewSelection) {
-    // only a skin changed in the picker counts as chosen, not one applied along with another change
-    if (selection && next.skin !== selection.skin) pickedSkin = true;
+    // A skin is chosen when the picker changes it to one other than the default; resetting it to the default is no
+    // choice. Applied along with another change, it keeps whatever it was, so a skin kept only because it couldn't be
+    // replaced yet is neither chosen nor saved.
+    if (!selection || next.skin !== selection.skin) pickedSkin = next.skin !== defaults?.skin;
+    else if (next.skin === defaults?.skin) pickedSkin = false;
     selection = next;
-    saveSelection(next, defaults);
+    saveSelection(next, defaults, pickedSkin);
   }
 
   // the engine draws the background with WebGL, which needs the pixels, and the CDN sends no CORS headers
   const engineBgUrl = $derived(bgUrl ? `/api/image-proxy?url=${encodeURIComponent(bgUrl)}` : null);
 
   // first press: the preview loads and plays as soon as it's ready
+  // whether the viewer wants it playing: set by pressing play, cleared by pausing. playing itself also turns off
+  // when a load fails, so it can't tell a failed play from a pause.
+  let wantsPlay = false;
   function start() {
+    wantsPlay = true;
     playing = true;
     reveal();
   }
@@ -187,20 +196,21 @@
 
   // When a load fails, the default skin's files are checked. If they are missing, or keep failing while other files
   // load, the next default skin takes over, chosen as the first choice was, and plays at once if nothing else has
-  // started playing since. A skin chosen in the resource picker or saved from it stays. The choice isn't saved.
+  // started playing since and it was meant to be playing. A skin chosen in the resource picker or saved from it stays.
+  // The replacement isn't saved.
   let pickedSkin = false;
   const skinFailures = new Map<string, number>();
   $effect(() => {
     if (status !== "error") return;
     const failed = attempt;
-    untrack(() => void replaceFailingSkin(failed));
+    untrack(() => void replaceFailingSkin(failed, wantsPlay));
   });
 
-  async function replaceFailingSkin(failed: number) {
+  async function replaceFailingSkin(failed: number, wanted: boolean) {
     const list = resourceList;
     const current = selection;
     const files = resources;
-    if (!list || !current || !files || pickedSkin || current.skin !== defaults?.skin || isSavedSkin(list, current.skin)) return;
+    if (!list || !current || !files || pickedSkin || current.skin !== defaults?.skin) return;
     const skin = list.find((resource) => resource.kind === "skin" && resource.name === current.skin);
     if (!skin) return;
     const check = await checkSkinFiles(skin, files.configuration);
@@ -212,8 +222,9 @@
       if (count < 2) return;
     } else if (check !== "missing") return;
     unavailableSkins = new Set([...unavailableSkins, skin.name]);
-    // with something else playing now, the replacement waits for Try again rather than loading in the background
-    if (holdsPlayback(player) && useNextSkin()) retry();
+    // paused, or with something else playing now, the replacement waits for Try again rather than loading in the
+    // background or starting playback the viewer didn't ask for
+    if (wanted && holdsPlayback(player) && useNextSkin()) retry();
   }
 
   // the next default skin in place of one found unavailable, unless every candidate is
@@ -237,6 +248,7 @@
   function toggle() {
     if (status !== "ready") return;
     playing = !playing;
+    wantsPlay = playing;
   }
 
   function restart() {
@@ -270,7 +282,12 @@
   }
 
   // the preview takes over from any song bar or card that was playing, and vice versa
-  const player = { stop: () => (playing = false) };
+  const player = {
+    stop: () => {
+      playing = false;
+      wantsPlay = false;
+    },
+  };
   $effect(() => {
     if (!playing) return;
     started = true;
