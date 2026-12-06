@@ -43,28 +43,29 @@ function localeSkin(locales: Record<string, unknown>, lang: string): string | nu
   return found ? text(found[1]) : null;
 }
 
-// a skin the preview can load, so a localized one missing its files leaves the engine's own default in place
-function usableSkin(list: Resource[], name: string | null): string | null {
-  const skin = find(list, "skin", name);
-  return skin && skin.files.data && skin.files.texture ? name : null;
+// a skin with the files the preview loads
+const loadable = (skin: Resource | undefined): skin is Resource => !!skin?.files.data && !!skin.files.texture;
+
+// the first skin the preview can load: the one set for the site language, then the engine's own, then any in the
+// catalog. With none loadable, the engine's own or the first, as before, so the preview reports the failure.
+function defaultSkin(list: Resource[], engine: Resource, lang: string): Resource | undefined {
+  const own = find(list, "skin", text(engine.settings.skin));
+  const skins = list.filter((resource) => resource.kind === "skin");
+  return [find(list, "skin", localeSkin(record(engine.settings.skin_locales), lang)), own, ...skins].find(loadable)
+    ?? own
+    ?? skins[0];
 }
 
 export function defaultSelection(list: Resource[], lang: string): PreviewSelection | null {
   const engine = defaultEngine(list);
   if (!engine) return null;
-  const wanted: PreviewSelection = {
-    engine: engine.name,
-    skin: usableSkin(list, localeSkin(record(engine.settings.skin_locales), lang)) ?? text(engine.settings.skin) ?? "",
-    effect: text(engine.settings.effect) ?? "",
-    particle: text(engine.settings.particle) ?? "",
-  };
-  const selection = {} as PreviewSelection;
-  for (const kind of PREVIEW_RESOURCE_KINDS) {
-    const name = (find(list, kind, wanted[kind]) ?? list.find((resource) => resource.kind === kind))?.name;
-    if (!name) return null;
-    selection[kind] = name;
-  }
-  return selection;
+  const wanted = { effect: text(engine.settings.effect), particle: text(engine.settings.particle) };
+  const pick = (kind: "effect" | "particle") => find(list, kind, wanted[kind]) ?? list.find((resource) => resource.kind === kind);
+  const skin = defaultSkin(list, engine, lang);
+  const effect = pick("effect");
+  const particle = pick("particle");
+  if (!skin || !effect || !particle) return null;
+  return { engine: engine.name, skin: skin.name, effect: effect.name, particle: particle.name };
 }
 
 // the saved choice for each kind that still exists, the default for the rest
