@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from "$lib/i18n.svelte.js";
   import { onMount, untrack } from "svelte";
-  import { claimPlayback, releasePlayback } from "$lib/state/now-playing.js";
+  import { claimPlayback, holdsPlayback, releasePlayback } from "$lib/state/now-playing.js";
   import { cn } from "$lib/utils.js";
   import Sheet from "./sheet.svelte";
   import PreviewResourcesDialog from "./preview-resources-dialog.svelte";
@@ -25,7 +25,7 @@
     previewResources,
     isSavedSkin,
     readSelection,
-    skinFilesMissing,
+    checkSkinFiles,
     saveSelection,
     type PreviewSelection,
     type Resource,
@@ -139,6 +139,7 @@
   }
 
   function applyResources(next: PreviewSelection) {
+    pickedSkin = true;
     selection = next;
     saveSelection(next, defaults);
   }
@@ -183,29 +184,41 @@
     }
   });
 
-  // a default skin whose files are missing gives way to the next default, as the first choice would have.
-  // A skin picked in the resource picker stays, as does one that only failed with a dropped connection.
-  async function replaceMissingSkin() {
+  // When a load fails, the default skin's files are checked. If they are missing, or keep failing while other files
+  // load, the next default skin takes over, chosen as the first choice was, and plays at once if nothing else has
+  // started playing since. A skin chosen in the resource picker or saved from it stays. The choice isn't saved.
+  let pickedSkin = false;
+  const skinFailures = new Map<string, number>();
+  $effect(() => {
+    if (status !== "error") return;
+    const failed = attempt;
+    untrack(() => void replaceFailingSkin(failed));
+  });
+
+  async function replaceFailingSkin(failed: number) {
     const list = resourceList;
     const current = selection;
-    if (!list || !current || current.skin !== defaults?.skin || isSavedSkin(list, current.skin)) return;
+    const files = resources;
+    if (!list || !current || !files || pickedSkin || current.skin !== defaults?.skin || isSavedSkin(list, current.skin)) return;
     const skin = list.find((resource) => resource.kind === "skin" && resource.name === current.skin);
-    if (!skin || !(await skinFilesMissing(skin))) return;
+    if (!skin) return;
+    const check = await checkSkinFiles(skin, files.configuration);
+    // a retry, another pick or a new page since then makes this check stale
+    if (attempt !== failed || selection !== current || status !== "error") return;
+    if (check === "failing") {
+      const count = (skinFailures.get(skin.name) ?? 0) + 1;
+      skinFailures.set(skin.name, count);
+      if (count < 2) return;
+    } else if (check !== "missing") return;
     unavailableSkins = new Set([...unavailableSkins, skin.name]);
     const next = defaultSelection(list, i18n.lang, unavailableSkins)?.skin;
-    if (next && selection === current) selection = { ...current, skin: next };
+    if (!next || next === current.skin) return;
+    selection = { ...current, skin: next };
+    if (holdsPlayback(player)) retry();
   }
 
-  let retrying = false;
-  async function retry() {
-    if (retrying) return;
-    retrying = true;
-    try {
-      if (resourcesMissing) void loadResources();
-      else await replaceMissingSkin();
-    } finally {
-      retrying = false;
-    }
+  function retry() {
+    if (resourcesMissing) void loadResources();
     playing = false;
     status = "idle";
     attempt += 1;

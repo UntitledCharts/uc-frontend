@@ -71,21 +71,37 @@ export function defaultSelection(list: Resource[], lang: string, unavailable: Re
   return { engine: engine.name, skin: skin.name, effect: effect.name, particle: particle.name };
 }
 
-// whether the server says a skin's files are missing, as the preview fetches them. Only a 4xx answer counts, so a
-// dropped connection or a server error doesn't mark a skin that may load next time.
-export async function skinFilesMissing(skin: Resource): Promise<boolean> {
+// What fetching a skin's files the way the preview does shows: missing (a 4xx), failing (a server error, or a
+// failure only this skin has while the control file loads), fine, or unknown (no answer in time, or the control
+// file fails too, as when offline).
+export type SkinCheck = "missing" | "failing" | "fine" | "unknown";
+
+export async function checkSkinFiles(skin: Resource, control: string | null, timeout = 8000): Promise<SkinCheck> {
   const urls = [skin.files.data, skin.files.texture];
-  if (urls.some((url) => !url)) return true;
-  const missing = await Promise.all(urls.map(async (url) => {
+  if (urls.some((url) => !url)) return "missing";
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), timeout);
+  const status = async (url: string): Promise<number | "rejected" | "timeout"> => {
     try {
-      const response = await fetch(url as string);
+      const response = await fetch(url, { signal: abort.signal });
       void response.body?.cancel();
-      return response.status >= 400 && response.status < 500;
+      return response.status;
     } catch {
-      return false;
+      return abort.signal.aborted ? "timeout" : "rejected";
     }
-  }));
-  return missing.some(Boolean);
+  };
+  try {
+    const results = await Promise.all(urls.map((url) => status(url as string)));
+    if (results.some((result) => typeof result === "number" && result >= 400 && result < 500)) return "missing";
+    if (results.some((result) => typeof result === "number" && result >= 500)) return "failing";
+    if (results.includes("timeout")) return "unknown";
+    if (!results.includes("rejected")) return "fine";
+    const controlled = control ? await status(control) : "rejected";
+    return typeof controlled === "number" && controlled < 400 ? "failing" : "unknown";
+  } finally {
+    clearTimeout(timer);
+    abort.abort();
+  }
 }
 
 // the saved choice for each kind that still exists, the default for the rest

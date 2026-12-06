@@ -97,13 +97,14 @@ export function parseResourceTranslations(text: string): { prefix: string; rows:
 }
 
 // Untranslated rows are left out, so Sonolus falls back to English for them instead of showing blank text,
-// and English alone stays plain text since that is what every locale would show. English starting with #, after any
-// spaces, stays wrapped, since plain (and trimmed when saved) it would read as a text key or a ##LOCALIZE expression.
+// and English alone stays plain text since that is what every locale would show. It stays wrapped inside a text
+// function such as #PREFIX_LIST:, where the site shows the plain argument differently, and when it starts with #,
+// after any spaces, since plain (and trimmed when saved) it would read as a text key or a ##LOCALIZE expression.
 export function serializeResourceTranslations(prefix: string, rows: ResourceTranslation[]): string {
   // text that is only spaces counts as untranslated too, so it never stands in as a blank translation
   const filled = rows.filter(({ text }) => text.trim() !== "");
   if (!filled.length) return prefix;
-  if (filled.length === 1 && filled[0].locale === "en" && !filled[0].text.trimStart().startsWith("#")) return prefix + filled[0].text;
+  if (!prefix && filled.length === 1 && filled[0].locale === "en" && !filled[0].text.trimStart().startsWith("#")) return filled[0].text;
   return prefix + LOCALIZE + JSON.stringify(Object.fromEntries(filled.map(({ locale, text }) => [locale, text])));
 }
 
