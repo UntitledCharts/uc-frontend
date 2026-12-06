@@ -134,8 +134,10 @@ function savedSelection(): Record<string, unknown> {
 
 // the defaults aren't saved, so they follow whatever Sonolus defaults to later
 export function saveSelection(selection: PreviewSelection, defaults: PreviewSelection | null): void {
-  const same = !!defaults && PREVIEW_RESOURCE_KINDS.every((kind) => selection[kind] === defaults[kind]);
-  const value = same ? "" : encodeURIComponent(JSON.stringify(selection));
+  // each kind on its own, so one changed kind doesn't pin the default of the others
+  const chosen = Object.fromEntries(PREVIEW_RESOURCE_KINDS.filter((kind) => selection[kind] !== defaults?.[kind]).map((kind) => [kind, selection[kind]]));
+  const same = Object.keys(chosen).length === 0;
+  const value = same ? "" : encodeURIComponent(JSON.stringify(chosen));
   document.cookie = `${COOKIE}=${value}; path=/; max-age=${same ? 0 : YEAR}; samesite=lax`;
 }
 

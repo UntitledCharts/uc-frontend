@@ -139,7 +139,8 @@
   }
 
   function applyResources(next: PreviewSelection) {
-    pickedSkin = true;
+    // only a skin changed in the picker counts as chosen, not one applied along with another change
+    if (selection && next.skin !== selection.skin) pickedSkin = true;
     selection = next;
     saveSelection(next, defaults);
   }
@@ -211,14 +212,22 @@
       if (count < 2) return;
     } else if (check !== "missing") return;
     unavailableSkins = new Set([...unavailableSkins, skin.name]);
-    const next = defaultSelection(list, i18n.lang, unavailableSkins)?.skin;
-    if (!next || next === current.skin) return;
+    // with something else playing now, the replacement waits for Try again rather than loading in the background
+    if (holdsPlayback(player) && useNextSkin()) retry();
+  }
+
+  // the next default skin in place of one found unavailable, unless every candidate is
+  function useNextSkin(): boolean {
+    const current = selection;
+    const next = resourceList && defaultSelection(resourceList, i18n.lang, unavailableSkins)?.skin;
+    if (!current || pickedSkin || !next || unavailableSkins.has(next) || !unavailableSkins.has(current.skin)) return false;
     selection = { ...current, skin: next };
-    if (holdsPlayback(player)) retry();
+    return true;
   }
 
   function retry() {
     if (resourcesMissing) void loadResources();
+    else useNextSkin();
     playing = false;
     status = "idle";
     attempt += 1;
