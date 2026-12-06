@@ -1,5 +1,5 @@
 import type { PreviewResources } from "$lib/chart-preview";
-import { normalizeResourceLocale } from "./resources.js";
+import { normalizeResourceLocale, resourceTranslationLocale } from "./resources.js";
 import { PREVIEW_RESOURCE_KINDS, type Resource } from "./types.js";
 
 // the engine, sound effect, skin and particle the chart preview plays with, by name
@@ -32,14 +32,23 @@ export function defaultEngine(list: Resource[]): Resource | undefined {
   )[0];
 }
 
+// the skin set for the site language: an exact locale first, then its Sonolus code (zh_tw finds zht), then the same language
+function localeSkin(locales: Record<string, unknown>, lang: string): string | null {
+  const entries = Object.entries(locales);
+  const exact = normalizeResourceLocale(lang);
+  const sonolus = resourceTranslationLocale(lang);
+  const found = entries.find(([locale]) => normalizeResourceLocale(locale) === exact)
+    ?? entries.find(([locale]) => normalizeResourceLocale(locale) === sonolus)
+    ?? entries.find(([locale]) => resourceTranslationLocale(locale) === sonolus);
+  return found ? text(found[1]) : null;
+}
+
 export function defaultSelection(list: Resource[], lang: string): PreviewSelection | null {
   const engine = defaultEngine(list);
   if (!engine) return null;
   const wanted: PreviewSelection = {
     engine: engine.name,
-    skin: text(Object.entries(record(engine.settings.skin_locales)).find(([locale]) =>
-      normalizeResourceLocale(locale) === normalizeResourceLocale(lang),
-    )?.[1]) ?? text(engine.settings.skin) ?? "",
+    skin: localeSkin(record(engine.settings.skin_locales), lang) ?? text(engine.settings.skin) ?? "",
     effect: text(engine.settings.effect) ?? "",
     particle: text(engine.settings.particle) ?? "",
   };

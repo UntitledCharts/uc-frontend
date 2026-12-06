@@ -51,14 +51,19 @@ const LOCALIZE = "##LOCALIZE:";
 
 export const normalizeResourceLocale = (tag: string): string => tag.trim().toLowerCase().replaceAll("_", "-");
 
-// Locales supported by the Sonolus client for ##LOCALIZE text.
-export const RESOURCE_TRANSLATION_LOCALES = ["en", "ko", "ja", "zhs", "zht", "el", "es", "fr", "id", "it", "ru", "tr"] as const;
+// The locale codes Sonolus uses as ##LOCALIZE keys, from https://i18n.sonolus.com/list.json, English first.
+export const RESOURCE_TRANSLATION_LOCALES = [
+  "en", "el", "es", "fr", "id", "it", "ja", "ko", "pt", "ru", "tr", "vi", "zhs", "zht",
+] as const;
 
+// The Sonolus code for a site or BCP 47 language tag: zh_tw becomes zht, zh-CN becomes zhs, ko-KR becomes ko.
 export function resourceTranslationLocale(locale: string): string {
   const normalized = normalizeResourceLocale(locale);
   const [language, ...subtags] = normalized.split("-");
-  if (language !== "zh") return normalized;
-  return subtags.some((tag) => tag === "hant" || tag === "hk" || tag === "tw" || tag === "mo") ? "zht" : "zhs";
+  if (language === "zh") {
+    return subtags.some((tag) => tag === "hant" || tag === "tw" || tag === "hk" || tag === "mo") ? "zht" : "zhs";
+  }
+  return (RESOURCE_TRANSLATION_LOCALES as readonly string[]).includes(language) ? language : normalized;
 }
 
 export type ResourceTranslation = { locale: string; text: string };
@@ -91,21 +96,37 @@ export function parseResourceTranslations(text: string): { prefix: string; rows:
   }
 }
 
+// Untranslated rows are left out, so Sonolus falls back to English for them instead of showing blank text,
+// and English alone stays plain text since that is what every locale would show.
 export function serializeResourceTranslations(prefix: string, rows: ResourceTranslation[]): string {
-  const ordered = [...rows].sort((a, b) => Number(b.locale === "en") - Number(a.locale === "en"));
-  const translations = Object.fromEntries(ordered.map(({ locale, text }) => [locale, text]));
-  return prefix + LOCALIZE + JSON.stringify(translations);
+  const filled = rows.filter(({ text }) => text !== "");
+  if (filled.every(({ locale }) => locale === "en")) return prefix + (filled[0]?.text ?? "");
+  return prefix + LOCALIZE + JSON.stringify(Object.fromEntries(filled.map(({ locale, text }) => [locale, text])));
+}
+
+// Text as Sonolus reads it, so key order and an English-only ##LOCALIZE don't count as changes.
+export function canonicalResourceText(text: string): string {
+  const parsed = parseResourceTranslations(text);
+  if (!parsed) return text;
+  const { prefix, rows } = parsed;
+  if (rows.length === 1 && rows[0].locale === "en") return prefix + rows[0].text;
+  const sorted = [...rows].sort((a, b) => (a.locale < b.locale ? -1 : a.locale > b.locale ? 1 : 0));
+  return prefix + LOCALIZE + JSON.stringify(Object.fromEntries(sorted.map(({ locale, text }) => [locale, text])));
 }
 
 export function localizedResourceText(text: string, locale: string): string {
-  const normalized = resourceTranslationLocale(locale);
+  const exact = normalizeResourceLocale(locale);
+  const sonolus = resourceTranslationLocale(locale);
   function translate(expression: string): string | undefined {
     const localized = parseResourceTranslations(expression);
     if (!localized) return undefined;
-    return localized.rows.find(({ locale }) => normalizeResourceLocale(locale) === normalized)?.text
-      ?? localized.rows.find(({ locale }) => resourceTranslationLocale(locale) === normalized)?.text
-      ?? localized.rows.find(({ locale }) => locale === "en")?.text
-      ?? localized.rows[0].text;
+    const { rows } = localized;
+    // an exact stored locale first, then the Sonolus code, then another tag for the same language
+    return rows.find((row) => normalizeResourceLocale(row.locale) === exact)?.text
+      ?? rows.find((row) => normalizeResourceLocale(row.locale) === sonolus)?.text
+      ?? rows.find((row) => resourceTranslationLocale(row.locale) === sonolus)?.text
+      ?? rows.find((row) => row.locale === "en")?.text
+      ?? rows[0].text;
   }
 
   return translate(text) ?? text.split("\n").map((line) => translate(line) ?? line).join("\n");

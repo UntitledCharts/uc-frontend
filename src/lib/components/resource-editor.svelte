@@ -11,6 +11,7 @@
     deleteResource,
     fetchOfficialResources,
     fetchResource,
+    canonicalResourceText,
     localizedResourceText,
     normalizeResourceLocale,
     resourceFailure,
@@ -19,6 +20,7 @@
     staffResourceHref,
     RESOURCE_KIND_LABELS,
     RESOURCE_SLOTS,
+    RESOURCE_TRANSLATION_LOCALES,
     type Resource,
     type ResourceChanges,
     type ResourceKind,
@@ -39,6 +41,7 @@
   const BUILTIN_BACKGROUND = "PLEASE-SELECT";
   const NAME_PATTERN = "[A-Za-z0-9_\\-]{1,64}";
   const iconListId = $props.id();
+  const localeListId = `${iconListId}-locales`;
   const iconNames = Object.values(Icon).sort();
   const LOCALE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   const inputClass =
@@ -120,11 +123,19 @@
   ));
   const normalizedTags = $derived(tags.map(({ title, icon }) => ({ title: title.trim(), icon: icon.trim() })));
   const invalidTags = $derived(normalizedTags.some(({ title, icon }) => !title && !icon));
+  // compared as Sonolus reads them, so reordering translations or adding and removing an empty one isn't a change
+  const comparableTags = (list: ResourceTag[]) =>
+    JSON.stringify(list.map(({ title, icon }) => ({ title: canonicalResourceText(title), icon })));
+  const originalTitles = $derived(new Set(resource?.tags.map(({ title }) => canonicalResourceText(title))));
+  // only a tag title that was written or edited needs English, not every title once any tag changes
+  const tagTitleEdited = (title: string) => !originalTitles.has(canonicalResourceText(title.trim()));
   const changes = $derived.by(() => {
     const out: ResourceChanges = {};
     if (!resource || itemName !== resource.name) out.name = itemName;
-    for (const field of TEXT_FIELDS) if (!resource || values[field].trim() !== resource[field]) out[field] = values[field];
-    if (!resource || JSON.stringify(normalizedTags) !== JSON.stringify(resource.tags)) out.tags = normalizedTags;
+    for (const field of TEXT_FIELDS) {
+      if (!resource || canonicalResourceText(values[field].trim()) !== canonicalResourceText(resource[field])) out[field] = values[field];
+    }
+    if (!resource || comparableTags(normalizedTags) !== comparableTags(resource.tags)) out.tags = normalizedTags;
     if (kind === "engine" && resource && catalog) {
       const settings: Record<string, unknown> = {};
       for (const field of DEFAULT_FIELDS) {
@@ -300,11 +311,14 @@
               </div>
               <fieldset class="space-y-2">
                 <legend class="text-sm font-medium">{t("resources.localizedSkins")}</legend>
+                <datalist id={localeListId}>
+                  {#each RESOURCE_TRANSLATION_LOCALES as locale (locale)}<option value={locale}></option>{/each}
+                </datalist>
                 {#each localizedSkins as row, index (index)}
                   <div class="grid items-end gap-2 sm:grid-cols-[8rem_1fr_auto]">
                     <label class="space-y-1.5">
                       <span class="block text-xs">{t("resources.locale")}</span>
-                      <input type="text" bind:value={row.locale} placeholder="en" class={inputClass} />
+                      <input type="text" bind:value={row.locale} placeholder="en" list={localeListId} class={inputClass} />
                     </label>
                     <label class="space-y-1.5">
                       <span class="block text-xs">{t("resources.localeSkin")}</span>
@@ -341,7 +355,7 @@
           {#each tags as tag, index (index)}
             <div class="grid items-start gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
               <ResourceLocalizedInput bind:value={tag.title} label={t("resources.tagTitle")} limit={limits.text.resource_title}
-                requireEnglish={changes.tags !== undefined} />
+                requireEnglish={tagTitleEdited(tag.title)} />
               <label class="space-y-1.5">
                 <span class="block text-sm font-medium">{t("resources.tagIcon")}</span>
                 <input type="text" bind:value={tag.icon} list={iconListId} maxlength="100" class={inputClass} />

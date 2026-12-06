@@ -4,7 +4,6 @@
   import { RiAddLine, RiDeleteBinLine, RiTranslate2 } from "$lib/icons.js";
   import { cn } from "$lib/utils.js";
   import {
-    normalizeResourceLocale,
     parseResourceTranslations,
     resourceTranslationLocale,
     RESOURCE_TRANSLATION_LOCALES,
@@ -34,43 +33,73 @@
   } = $props();
 
   const uid = $props.id();
-  const languages = RESOURCE_TRANSLATION_LOCALES;
-  const english = { locale: "en", text: "" };
-  const parsed = $derived(parseResourceTranslations(value));
-  const rows = $derived(parsed && [
-    parsed.rows.find(({ locale }) => locale === "en") ?? english,
-    ...parsed.rows.filter(({ locale }) => locale !== "en"),
-  ]);
+  const languages: readonly string[] = RESOURCE_TRANSLATION_LOCALES;
+
+  // The rows being edited, English first. They live here rather than in value so a language that was just added
+  // keeps its row while its text is still empty, though value leaves it out.
+  let prefix = $state("");
+  let rows = $state<ResourceTranslation[] | null>(null);
+  let written: string | undefined;
+
+  function read(text: string) {
+    const parsed = parseResourceTranslations(text);
+    prefix = parsed?.prefix ?? "";
+    rows = parsed && [
+      parsed.rows.find(({ locale }) => locale === "en") ?? { locale: "en", text: "" },
+      ...parsed.rows.filter(({ locale }) => locale !== "en"),
+    ];
+  }
+
+  // follow value when it changes from outside, such as loading or saving the resource
+  $effect.pre(() => {
+    if (value !== written) read(value);
+  });
+
   const options = $derived([...new Set([...languages, ...(rows?.map(({ locale }) => locale) ?? [])])]);
-  const occupied = $derived(new Set(rows?.map(({ locale }) => normalizeResourceLocale(locale))));
-  const preferred = $derived(languages.find((locale) => locale === resourceTranslationLocale(i18n.lang)));
+  // by Sonolus code, so a stored zh-TW or ko-KR row also takes zht or ko
+  const occupied = $derived(new Set(rows?.map(({ locale }) => resourceTranslationLocale(locale))));
+  const taken = (locale: string, own: string) =>
+    resourceTranslationLocale(locale) !== resourceTranslationLocale(own) && occupied.has(resourceTranslationLocale(locale));
+  const preferred = $derived(resourceTranslationLocale(i18n.lang));
   const nextLocale = $derived(
-    [preferred, ...languages].find((locale) => locale && locale !== "en" && !occupied.has(normalizeResourceLocale(locale))),
+    [preferred, ...languages].find((locale) => languages.includes(locale) && locale !== "en" && !occupied.has(locale)),
   );
   const inputClass = "bg-background focus-visible:ring-ring/50 min-w-0 w-full rounded-xl border px-3 text-sm outline-none focus-visible:ring-2";
   const addLabel = $derived(t("resources.addTextTranslation", [label]));
 
-  function write(next: ResourceTranslation[], prefix = parsed?.prefix ?? "") {
-    value = serializeResourceTranslations(prefix, next);
+  function write(next: ResourceTranslation[]) {
+    rows = next;
+    written = value = serializeResourceTranslations(prefix, next);
   }
 
   async function addLanguage() {
     if (!nextLocale) return;
-    const { prefix, expression } = splitResourceTextPrefix(value);
-    const next = [...(rows ?? [{ locale: "en", text: expression }]), { locale: nextLocale, text: "" }];
-    write(next, prefix);
+    if (!rows) {
+      const split = splitResourceTextPrefix(value);
+      prefix = split.prefix;
+      rows = [{ locale: "en", text: split.expression }];
+    }
+    const next = [...rows, { locale: nextLocale, text: "" }];
+    write(next);
     await tick();
     document.getElementById(`${uid}-${next.length - 1}`)?.focus();
   }
 
   function update(index: number, patch: Partial<ResourceTranslation>) {
-    if (rows) write(rows.map((row, current) => current === index ? { ...row, ...patch } : row));
+    if (rows) write(rows.map((row, current) => (current === index ? { ...row, ...patch } : row)));
   }
 
   function remove(index: number) {
     if (!rows) return;
-    if (rows.length === 1) value = (parsed?.prefix ?? "") + rows[0].text;
-    else write(rows.filter((_, current) => current !== index));
+    const next = rows.length === 1 ? rows : rows.filter((_, current) => current !== index);
+    if (next.length > 1) {
+      write(next);
+      return;
+    }
+    // back to a single plain field once only English is left
+    const english = next[0].text;
+    rows = null;
+    written = value = prefix + english;
   }
 </script>
 
@@ -101,7 +130,7 @@
               onchange={(event) => update(index, { locale: event.currentTarget.value })}
               class={cn(inputClass, "h-10 w-20 shrink-0 px-2")}>
               {#each options as locale (locale)}
-                <option value={locale} disabled={locale !== row.locale && occupied.has(normalizeResourceLocale(locale))}>{locale}</option>
+                <option value={locale} disabled={taken(locale, row.locale)}>{locale}</option>
               {/each}
             </select>
           {/if}
@@ -127,7 +156,7 @@
     </div>
   {:else}
     <div class="flex items-start gap-2">
-      {@render field(`${uid}-0`, value, (text) => (value = text), required)}
+      {@render field(`${uid}-0`, value, (text) => (written = value = text), required)}
       <Button variant="outline" size="icon" class="shrink-0 rounded-xl" onclick={addLanguage}
         disabled={value.includes("##LOCALIZE:")} aria-label={addLabel} title={addLabel}>
         <RiTranslate2 class="size-4" />
