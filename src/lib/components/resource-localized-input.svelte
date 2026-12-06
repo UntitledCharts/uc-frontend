@@ -57,8 +57,12 @@
   $effect.pre(() => {
     if (value === written) return;
     written = original = value;
+    // what the rows give for the loaded value, a plain one included, so an added empty language leaves it as it was
     const parsed = parseResourceTranslations(value.trim());
-    originalShown = parsed ? serializeResourceTranslations(parsed.prefix, parsed.rows) : value;
+    const split = splitResourceTextPrefix(value);
+    originalShown = parsed
+      ? serializeResourceTranslations(parsed.prefix, parsed.rows)
+      : serializeResourceTranslations(split.prefix, [{ locale: "en", text: split.expression }]);
     parse(value.trim());
   });
 
@@ -113,15 +117,22 @@
       write(rows.filter((_, current) => current !== index));
       return;
     }
-    // back to a single plain field once only English is left, unless that would change how it reads
-    const english = rows.length === 1 ? rows[0] : rows[1 - index];
-    const text = rows.length === 1 ? prefix + english.text : serializeResourceTranslations(prefix, [english]);
-    if (parseResourceTranslations(text)) {
-      write([english]);
+    if (rows.length === 2) {
+      // back to a single plain field once only English is left, unless that would change how it reads, or
+      // give back the loaded value when the removed row was one just added
+      const english = rows[1 - index];
+      const text = serializeResourceTranslations(prefix, [english]);
+      if (text === originalShown || parseResourceTranslations(text)) write([english]);
+      else plain(text);
       return;
     }
+    // "use plain text" on the only row
+    plain(prefix + rows[0].text);
+  }
+
+  function plain(text: string) {
     rows = null;
-    written = value = text;
+    typePlain(text);
   }
 
   function typePlain(text: string) {

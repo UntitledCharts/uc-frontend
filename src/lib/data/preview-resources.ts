@@ -43,12 +43,18 @@ function localeSkin(locales: Record<string, unknown>, lang: string): string | nu
   return found ? text(found[1]) : null;
 }
 
+// a skin the preview can load, so a localized one missing its files leaves the engine's own default in place
+function usableSkin(list: Resource[], name: string | null): string | null {
+  const skin = find(list, "skin", name);
+  return skin && skin.files.data && skin.files.texture ? name : null;
+}
+
 export function defaultSelection(list: Resource[], lang: string): PreviewSelection | null {
   const engine = defaultEngine(list);
   if (!engine) return null;
   const wanted: PreviewSelection = {
     engine: engine.name,
-    skin: localeSkin(record(engine.settings.skin_locales), lang) ?? text(engine.settings.skin) ?? "",
+    skin: usableSkin(list, localeSkin(record(engine.settings.skin_locales), lang)) ?? text(engine.settings.skin) ?? "",
     effect: text(engine.settings.effect) ?? "",
     particle: text(engine.settings.particle) ?? "",
   };

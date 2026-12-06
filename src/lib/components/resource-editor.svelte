@@ -275,17 +275,21 @@
               <span class="block text-sm font-medium">{t("resources.name")}</span>
               <input type="text" bind:value={itemName} required maxlength="64" pattern={NAME_PATTERN} class={inputClass} />
             </label>
-            {#each TEXT_FIELDS as field (field)}
-              <ResourceLocalizedInput
-                bind:value={values[field]}
-                label={t(`generic.${field}`)}
-                limit={limits.text[`resource_${field}`]}
-                multiline={field === "description"}
-                required={field === "title"}
-                requireEnglish={changes[field] !== undefined}
-                class={field === "description" ? "sm:col-span-2" : undefined}
-              />
-            {/each}
+            <!-- remounted for each loaded or saved resource, so the inputs take it as their starting value even when the
+                 saved text is what they already show -->
+            {#key resource}
+              {#each TEXT_FIELDS as field (field)}
+                <ResourceLocalizedInput
+                  bind:value={values[field]}
+                  label={t(`generic.${field}`)}
+                  limit={limits.text[`resource_${field}`]}
+                  multiline={field === "description"}
+                  required={field === "title"}
+                  requireEnglish={changes[field] !== undefined}
+                  class={field === "description" ? "sm:col-span-2" : undefined}
+                />
+              {/each}
+            {/key}
           </div>
         </StaffSection>
 
