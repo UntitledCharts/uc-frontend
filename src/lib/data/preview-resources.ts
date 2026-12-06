@@ -107,8 +107,8 @@ export async function checkSkinFiles(skin: Resource, control: string | null, tim
 }
 
 // the saved choice for each kind that still exists, the default for the rest
-export function readSelection(list: Resource[], lang: string): PreviewSelection | null {
-  const selection = defaultSelection(list, lang);
+export function readSelection(list: Resource[], lang: string, unavailable: ReadonlySet<string> = new Set()): PreviewSelection | null {
+  const selection = defaultSelection(list, lang, unavailable);
   if (!selection) return null;
   const saved = savedSelection();
   for (const kind of PREVIEW_RESOURCE_KINDS) {

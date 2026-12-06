@@ -135,9 +135,10 @@
       return;
     }
     resourceList = list;
-    selection = readSelection(list, i18n.lang);
+    // skins already found unavailable stay passed over when the catalog is loaded again
+    selection = readSelection(list, i18n.lang, unavailableSkins);
     // a saved skin is a choice only when it isn't the default, as older cookies saved every kind
-    pickedSkin = isSavedSkin(list, selection?.skin ?? "") && selection?.skin !== defaultSelection(list, i18n.lang)?.skin;
+    pickedSkin = isSavedSkin(list, selection?.skin ?? "") && selection?.skin !== defaultSelection(list, i18n.lang, unavailableSkins)?.skin;
   }
 
   // the skin the picker opened with, so a skin replaced while it was open isn't put back as if chosen
@@ -207,6 +208,10 @@
   // The replacement isn't saved.
   let pickedSkin = false;
   const skinFailures = new Map<string, number>();
+  // a load that works ends a run of failures, so two unrelated passing errors don't add up to an exclusion
+  $effect(() => {
+    if (status === "ready") untrack(() => selection && skinFailures.delete(selection.skin));
+  });
   $effect(() => {
     if (status !== "error") return;
     const failed = attempt;
