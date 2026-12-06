@@ -114,7 +114,8 @@ export function localizedResourceText(text: string, locale: string): string {
     const localized = parseResourceTranslations(expression);
     if (!localized) return undefined;
     const { rows } = localized;
-    const pick = (matches: (locale: string) => boolean) => rows.find((row) => row.text !== "" && matches(row.locale))?.text;
+    // text of only spaces is untranslated, as it is when saving
+    const pick = (matches: (locale: string) => boolean) => rows.find((row) => row.text.trim() !== "" && matches(row.locale))?.text;
     // the site language (its exact tag, then its Sonolus code such as zht, then another tag for it),
     // then English, then whichever translation comes first
     return pick((tag) => normalizeResourceLocale(tag) === exact)
