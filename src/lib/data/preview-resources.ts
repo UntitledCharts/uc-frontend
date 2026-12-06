@@ -71,9 +71,9 @@ export function defaultSelection(list: Resource[], lang: string, unavailable: Re
   return { engine: engine.name, skin: skin.name, effect: effect.name, particle: particle.name };
 }
 
-// What fetching a skin's files the way the preview does shows: missing (a 4xx), failing (a server error, or a
-// failure only this skin has while the control file loads), fine, or unknown (no answer in time, or the control
-// file fails too, as when offline).
+// What fetching a skin's files the way the preview does shows: missing (a 4xx), failing (a server error, a rate
+// limit or timeout answer, or a failure only this skin has while the control file loads), fine, or unknown (no
+// answer in time, or the control file fails too, as when offline).
 export type SkinCheck = "missing" | "failing" | "fine" | "unknown";
 
 export async function checkSkinFiles(skin: Resource, control: string | null, timeout = 8000): Promise<SkinCheck> {
@@ -92,8 +92,10 @@ export async function checkSkinFiles(skin: Resource, control: string | null, tim
   };
   try {
     const results = await Promise.all(urls.map((url) => status(url as string)));
-    if (results.some((result) => typeof result === "number" && result >= 400 && result < 500)) return "missing";
-    if (results.some((result) => typeof result === "number" && result >= 500)) return "failing";
+    // 408 and 429 pass with time, so they count as failing, which takes twice, rather than missing
+    const passing = (result: number) => result === 408 || result === 429 || result >= 500;
+    if (results.some((result) => typeof result === "number" && result >= 400 && !passing(result))) return "missing";
+    if (results.some((result) => typeof result === "number" && passing(result))) return "failing";
     if (results.includes("timeout")) return "unknown";
     if (!results.includes("rejected")) return "fine";
     const controlled = control ? await status(control) : "rejected";

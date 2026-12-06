@@ -140,7 +140,14 @@
     pickedSkin = isSavedSkin(list, selection?.skin ?? "") && selection?.skin !== defaultSelection(list, i18n.lang)?.skin;
   }
 
+  // the skin the picker opened with, so a skin replaced while it was open isn't put back as if chosen
+  let pickerSkin: string | null = null;
+  $effect.pre(() => {
+    if (resourcesOpen) pickerSkin = untrack(() => selection?.skin ?? null);
+  });
+
   function applyResources(next: PreviewSelection) {
+    if (selection && next.skin === pickerSkin) next = { ...next, skin: selection.skin };
     // A skin is chosen when the picker changes it to one other than the default; resetting it to the default is no
     // choice. Applied along with another change, it keeps whatever it was, so a skin kept only because it couldn't be
     // replaced yet is neither chosen nor saved.
@@ -251,11 +258,14 @@
     wantsPlay = playing;
   }
 
+  // both start playback, so they count as asking for it like play
   function restart() {
+    wantsPlay = true;
     preview?.seekTo(PREVIEW_START, true);
   }
 
   function seek(e: Event) {
+    wantsPlay = true;
     preview?.seekTo(Number.parseFloat((e.target as HTMLInputElement).value), true);
   }
 
