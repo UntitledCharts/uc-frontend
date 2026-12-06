@@ -6,6 +6,8 @@
   import {
     normalizeResourceLocale,
     parseResourceTranslations,
+    resourceTranslationLocale,
+    RESOURCE_TRANSLATION_LOCALES,
     serializeResourceTranslations,
     splitResourceTextPrefix,
     type ResourceTranslation,
@@ -32,10 +34,7 @@
   } = $props();
 
   const uid = $props.id();
-  const languages = [
-    "en", "ko", "ja", "zhs", "zh", "zh-Hans", "zh-Hant", "zh-CN", "zh-TW", "de", "el", "es", "fr",
-    "id", "it", "pl", "pt", "pt-BR", "ru", "th", "tl", "tr", "vi",
-  ];
+  const languages = RESOURCE_TRANSLATION_LOCALES;
   const english = { locale: "en", text: "" };
   const parsed = $derived(parseResourceTranslations(value));
   const rows = $derived(parsed && [
@@ -44,7 +43,7 @@
   ]);
   const options = $derived([...new Set([...languages, ...(rows?.map(({ locale }) => locale) ?? [])])]);
   const occupied = $derived(new Set(rows?.map(({ locale }) => normalizeResourceLocale(locale))));
-  const preferred = $derived(languages.find((locale) => normalizeResourceLocale(locale) === normalizeResourceLocale(i18n.lang)));
+  const preferred = $derived(languages.find((locale) => locale === resourceTranslationLocale(i18n.lang)));
   const nextLocale = $derived(
     [preferred, ...languages].find((locale) => locale && locale !== "en" && !occupied.has(normalizeResourceLocale(locale))),
   );

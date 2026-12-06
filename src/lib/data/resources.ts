@@ -51,6 +51,16 @@ const LOCALIZE = "##LOCALIZE:";
 
 export const normalizeResourceLocale = (tag: string): string => tag.trim().toLowerCase().replaceAll("_", "-");
 
+// Locales supported by the Sonolus client for ##LOCALIZE text.
+export const RESOURCE_TRANSLATION_LOCALES = ["en", "ko", "ja", "zhs", "zht", "el", "es", "fr", "id", "it", "ru", "tr"] as const;
+
+export function resourceTranslationLocale(locale: string): string {
+  const normalized = normalizeResourceLocale(locale);
+  const [language, ...subtags] = normalized.split("-");
+  if (language !== "zh") return normalized;
+  return subtags.some((tag) => tag === "hant" || tag === "hk" || tag === "tw" || tag === "mo") ? "zht" : "zhs";
+}
+
 export type ResourceTranslation = { locale: string; text: string };
 
 export function splitResourceTextPrefix(text: string): { prefix: string; expression: string } {
@@ -88,11 +98,12 @@ export function serializeResourceTranslations(prefix: string, rows: ResourceTran
 }
 
 export function localizedResourceText(text: string, locale: string): string {
-  const normalized = normalizeResourceLocale(locale);
+  const normalized = resourceTranslationLocale(locale);
   function translate(expression: string): string | undefined {
     const localized = parseResourceTranslations(expression);
     if (!localized) return undefined;
     return localized.rows.find(({ locale }) => normalizeResourceLocale(locale) === normalized)?.text
+      ?? localized.rows.find(({ locale }) => resourceTranslationLocale(locale) === normalized)?.text
       ?? localized.rows.find(({ locale }) => locale === "en")?.text
       ?? localized.rows[0].text;
   }
