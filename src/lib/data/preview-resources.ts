@@ -47,25 +47,45 @@ function localeSkin(locales: Record<string, unknown>, lang: string): string | nu
 const loadable = (skin: Resource | undefined): skin is Resource => !!skin?.files.data && !!skin.files.texture;
 
 // the first skin the preview can load: the one set for the site language, then the engine's own, then any in the
-// catalog. With none loadable, the engine's own or the first, as before, so the preview reports the failure.
-function defaultSkin(list: Resource[], engine: Resource, lang: string): Resource | undefined {
+// catalog, passing over the unavailable ones. With none loadable, the engine's own or the first, as before, so the
+// preview reports the failure.
+function defaultSkin(list: Resource[], engine: Resource, lang: string, unavailable: ReadonlySet<string>): Resource | undefined {
   const own = find(list, "skin", text(engine.settings.skin));
   const skins = list.filter((resource) => resource.kind === "skin");
-  return [find(list, "skin", localeSkin(record(engine.settings.skin_locales), lang)), own, ...skins].find(loadable)
+  return [find(list, "skin", localeSkin(record(engine.settings.skin_locales), lang)), own, ...skins]
+    .find((skin) => loadable(skin) && !unavailable.has(skin.name))
     ?? own
     ?? skins[0];
 }
 
-export function defaultSelection(list: Resource[], lang: string): PreviewSelection | null {
+// unavailable names skins whose files were found missing, which the default then passes over
+export function defaultSelection(list: Resource[], lang: string, unavailable: ReadonlySet<string> = new Set()): PreviewSelection | null {
   const engine = defaultEngine(list);
   if (!engine) return null;
   const wanted = { effect: text(engine.settings.effect), particle: text(engine.settings.particle) };
   const pick = (kind: "effect" | "particle") => find(list, kind, wanted[kind]) ?? list.find((resource) => resource.kind === kind);
-  const skin = defaultSkin(list, engine, lang);
+  const skin = defaultSkin(list, engine, lang, unavailable);
   const effect = pick("effect");
   const particle = pick("particle");
   if (!skin || !effect || !particle) return null;
   return { engine: engine.name, skin: skin.name, effect: effect.name, particle: particle.name };
+}
+
+// whether the server says a skin's files are missing, as the preview fetches them. Only a 4xx answer counts, so a
+// dropped connection or a server error doesn't mark a skin that may load next time.
+export async function skinFilesMissing(skin: Resource): Promise<boolean> {
+  const urls = [skin.files.data, skin.files.texture];
+  if (urls.some((url) => !url)) return true;
+  const missing = await Promise.all(urls.map(async (url) => {
+    try {
+      const response = await fetch(url as string);
+      void response.body?.cancel();
+      return response.status >= 400 && response.status < 500;
+    } catch {
+      return false;
+    }
+  }));
+  return missing.some(Boolean);
 }
 
 // the saved choice for each kind that still exists, the default for the rest
@@ -78,6 +98,11 @@ export function readSelection(list: Resource[], lang: string): PreviewSelection 
     if (resource) selection[kind] = resource.name;
   }
   return selection;
+}
+
+// whether the skin is the one saved from the resource picker
+export function isSavedSkin(list: Resource[], name: string): boolean {
+  return find(list, "skin", text(savedSelection().skin))?.name === name;
 }
 
 function savedSelection(): Record<string, unknown> {

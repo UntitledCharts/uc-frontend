@@ -23,7 +23,9 @@
     defaultSelection,
     fetchOfficialResources,
     previewResources,
+    isSavedSkin,
     readSelection,
+    skinFilesMissing,
     saveSelection,
     type PreviewSelection,
     type Resource,
@@ -110,7 +112,9 @@
   let resourcesFailed = $state(false);
   let selection = $state<PreviewSelection | null>(null);
   let resourcesOpen = $state(false);
-  const defaults = $derived(resourceList ? defaultSelection(resourceList, i18n.lang) : null);
+  // default skins found missing on a retry, passed over for the rest of the visit
+  let unavailableSkins = $state<ReadonlySet<string>>(new Set());
+  const defaults = $derived(resourceList ? defaultSelection(resourceList, i18n.lang, unavailableSkins) : null);
   // a replay plays on the engine it was recorded with, and with the options it was recorded with
   const resources = $derived.by(() => {
     if (!resourceList || !selection) return null;
@@ -179,8 +183,29 @@
     }
   });
 
-  function retry() {
-    if (resourcesMissing) void loadResources();
+  // a default skin whose files are missing gives way to the next default, as the first choice would have.
+  // A skin picked in the resource picker stays, as does one that only failed with a dropped connection.
+  async function replaceMissingSkin() {
+    const list = resourceList;
+    const current = selection;
+    if (!list || !current || current.skin !== defaults?.skin || isSavedSkin(list, current.skin)) return;
+    const skin = list.find((resource) => resource.kind === "skin" && resource.name === current.skin);
+    if (!skin || !(await skinFilesMissing(skin))) return;
+    unavailableSkins = new Set([...unavailableSkins, skin.name]);
+    const next = defaultSelection(list, i18n.lang, unavailableSkins)?.skin;
+    if (next && selection === current) selection = { ...current, skin: next };
+  }
+
+  let retrying = false;
+  async function retry() {
+    if (retrying) return;
+    retrying = true;
+    try {
+      if (resourcesMissing) void loadResources();
+      else await replaceMissingSkin();
+    } finally {
+      retrying = false;
+    }
     playing = false;
     status = "idle";
     attempt += 1;
