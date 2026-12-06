@@ -121,11 +121,14 @@ export function localizedResourceText(text: string, locale: string): string {
     const localized = parseResourceTranslations(expression);
     if (!localized) return undefined;
     const { rows } = localized;
-    // an exact stored locale first, then the Sonolus code, then another tag for the same language
-    return rows.find((row) => normalizeResourceLocale(row.locale) === exact)?.text
-      ?? rows.find((row) => normalizeResourceLocale(row.locale) === sonolus)?.text
-      ?? rows.find((row) => resourceTranslationLocale(row.locale) === sonolus)?.text
-      ?? rows.find((row) => row.locale === "en")?.text
+    const pick = (matches: (locale: string) => boolean) => rows.find((row) => row.text !== "" && matches(row.locale))?.text;
+    // the site language (its exact tag, then its Sonolus code such as zht, then another tag for it),
+    // then English, then whichever translation comes first
+    return pick((tag) => normalizeResourceLocale(tag) === exact)
+      ?? pick((tag) => normalizeResourceLocale(tag) === sonolus)
+      ?? pick((tag) => resourceTranslationLocale(tag) === sonolus)
+      ?? pick((tag) => tag === "en")
+      ?? pick(() => true)
       ?? rows[0].text;
   }
 
