@@ -97,12 +97,12 @@ export function parseResourceTranslations(text: string): { prefix: string; rows:
 }
 
 // Untranslated rows are left out, so Sonolus falls back to English for them instead of showing blank text,
-// and English alone stays plain text since that is what every locale would show. English starting with # stays
-// wrapped, since plain it would read as a Sonolus text key.
+// and English alone stays plain text since that is what every locale would show. English starting with #, after any
+// spaces, stays wrapped, since plain (and trimmed when saved) it would read as a text key or a ##LOCALIZE expression.
 export function serializeResourceTranslations(prefix: string, rows: ResourceTranslation[]): string {
   const filled = rows.filter(({ text }) => text !== "");
   if (!filled.length) return prefix;
-  if (filled.length === 1 && filled[0].locale === "en" && !filled[0].text.startsWith("#")) return prefix + filled[0].text;
+  if (filled.length === 1 && filled[0].locale === "en" && !filled[0].text.trimStart().startsWith("#")) return prefix + filled[0].text;
   return prefix + LOCALIZE + JSON.stringify(Object.fromEntries(filled.map(({ locale, text }) => [locale, text])));
 }
 

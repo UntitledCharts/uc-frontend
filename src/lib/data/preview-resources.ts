@@ -49,6 +49,12 @@ function usableSkin(list: Resource[], name: string | null): string | null {
   return skin && skin.files.data && skin.files.texture ? name : null;
 }
 
+// the skin an engine's settings name, ignoring any localized one
+export function configuredSkin(list: Resource[], engineName: string): string | null {
+  const skin = text(find(list, "engine", engineName)?.settings.skin);
+  return find(list, "skin", skin)?.name ?? null;
+}
+
 export function defaultSelection(list: Resource[], lang: string): PreviewSelection | null {
   const engine = defaultEngine(list);
   if (!engine) return null;
