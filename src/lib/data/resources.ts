@@ -104,15 +104,12 @@ export function serializeResourceTranslations(prefix: string, rows: ResourceTran
   return prefix + LOCALIZE + JSON.stringify(Object.fromEntries(filled.map(({ locale, text }) => [locale, text])));
 }
 
-// Text as Sonolus reads it, so key order and an English-only ##LOCALIZE don't count as changes.
-export function canonicalResourceText(text: string): string {
+// Text as it is shown, so an untranslated row or an English-only ##LOCALIZE doesn't count as a change.
+// Order is kept, since it decides the fallback when there is no English.
+export const canonicalResourceText = (text: string): string => {
   const parsed = parseResourceTranslations(text);
-  if (!parsed) return text;
-  const { prefix, rows } = parsed;
-  if (rows.length === 1 && rows[0].locale === "en") return prefix + rows[0].text;
-  const sorted = [...rows].sort((a, b) => (a.locale < b.locale ? -1 : a.locale > b.locale ? 1 : 0));
-  return prefix + LOCALIZE + JSON.stringify(Object.fromEntries(sorted.map(({ locale, text }) => [locale, text])));
-}
+  return parsed ? serializeResourceTranslations(parsed.prefix, parsed.rows) : text;
+};
 
 export function localizedResourceText(text: string, locale: string): string {
   const exact = normalizeResourceLocale(locale);

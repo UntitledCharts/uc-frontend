@@ -35,19 +35,18 @@
   const uid = $props.id();
   const languages: readonly string[] = RESOURCE_TRANSLATION_LOCALES;
 
-  // The rows being edited, English first. They live here rather than in value so a language that was just added
-  // keeps its row while its text is still empty, though value leaves it out.
+  // The rows being edited, in stored order since that decides the fallback when there is no English. They live
+  // here rather than in value so a language that was just added keeps its row while its text is still empty.
   let prefix = $state("");
   let rows = $state<ResourceTranslation[] | null>(null);
   let written: string | undefined;
 
   function read(text: string) {
+    written = text;
     const parsed = parseResourceTranslations(text);
     prefix = parsed?.prefix ?? "";
-    rows = parsed && [
-      parsed.rows.find(({ locale }) => locale === "en") ?? { locale: "en", text: "" },
-      ...parsed.rows.filter(({ locale }) => locale !== "en"),
-    ];
+    // a missing English row goes first, and is only saved once it has text
+    rows = parsed && (parsed.rows.some(({ locale }) => locale === "en") ? parsed.rows : [{ locale: "en", text: "" }, ...parsed.rows]);
   }
 
   // follow value when it changes from outside, such as loading or saving the resource
@@ -55,11 +54,15 @@
     if (value !== written) read(value);
   });
 
+  // shown with English first, each keeping its index in rows
+  const shown = $derived(
+    rows?.map((row, index) => ({ row, index })).sort((a, b) => Number(b.row.locale === "en") - Number(a.row.locale === "en")),
+  );
   const options = $derived([...new Set([...languages, ...(rows?.map(({ locale }) => locale) ?? [])])]);
-  // by Sonolus code, so a stored zh-TW or ko-KR row also takes zht or ko
   const occupied = $derived(new Set(rows?.map(({ locale }) => resourceTranslationLocale(locale))));
-  const taken = (locale: string, own: string) =>
-    resourceTranslationLocale(locale) !== resourceTranslationLocale(own) && occupied.has(resourceTranslationLocale(locale));
+  // a language another row already has, by Sonolus code, so a stored en-US row can't also become en
+  const taken = (locale: string, index: number) =>
+    rows?.some((row, other) => other !== index && resourceTranslationLocale(row.locale) === resourceTranslationLocale(locale)) ?? false;
   const preferred = $derived(resourceTranslationLocale(i18n.lang));
   const nextLocale = $derived(
     [preferred, ...languages].find((locale) => languages.includes(locale) && locale !== "en" && !occupied.has(locale)),
@@ -79,10 +82,9 @@
       prefix = split.prefix;
       rows = [{ locale: "en", text: split.expression }];
     }
-    const next = [...rows, { locale: nextLocale, text: "" }];
-    write(next);
+    write([...rows, { locale: nextLocale, text: "" }]);
     await tick();
-    document.getElementById(`${uid}-${next.length - 1}`)?.focus();
+    document.getElementById(`${uid}-${rows.length - 1}`)?.focus();
   }
 
   function update(index: number, patch: Partial<ResourceTranslation>) {
@@ -97,9 +99,14 @@
       return;
     }
     // back to a single plain field once only English is left
-    const english = next[0].text;
     rows = null;
-    written = value = prefix + english;
+    written = value = prefix + next[0].text;
+  }
+
+  function typePlain(text: string) {
+    // pasted ##LOCALIZE text opens as rows, so its English row can be required like any other
+    if (parseResourceTranslations(text)) read(text);
+    written = value = text;
   }
 </script>
 
@@ -116,12 +123,12 @@
 
 <div class={cn("min-w-0 space-y-1.5", className)}>
   <div class="flex items-baseline justify-between gap-2">
-    <label for={`${uid}-0`} class="text-sm font-medium">{label}</label>
+    <label for={`${uid}-${shown?.[0]?.index ?? 0}`} class="text-sm font-medium">{label}</label>
     {#if !rows && !value.includes("##LOCALIZE:")}<CharCount {value} max={limit} />{/if}
   </div>
   {#if rows}
     <div class="space-y-2">
-      {#each rows as row, index (index)}
+      {#each shown ?? [] as { row, index } (index)}
         <div class="flex items-start gap-2">
           {#if row.locale === "en"}
             <span class="bg-muted flex h-10 w-20 shrink-0 items-center rounded-xl px-3 text-sm">en{requireEnglish ? " *" : ""}</span>
@@ -130,7 +137,7 @@
               onchange={(event) => update(index, { locale: event.currentTarget.value })}
               class={cn(inputClass, "h-10 w-20 shrink-0 px-2")}>
               {#each options as locale (locale)}
-                <option value={locale} disabled={taken(locale, row.locale)}>{locale}</option>
+                <option value={locale} disabled={taken(locale, index)}>{locale}</option>
               {/each}
             </select>
           {/if}
@@ -156,7 +163,7 @@
     </div>
   {:else}
     <div class="flex items-start gap-2">
-      {@render field(`${uid}-0`, value, (text) => (written = value = text), required)}
+      {@render field(`${uid}-0`, value, typePlain, required)}
       <Button variant="outline" size="icon" class="shrink-0 rounded-xl" onclick={addLanguage}
         disabled={value.includes("##LOCALIZE:")} aria-label={addLabel} title={addLabel}>
         <RiTranslate2 class="size-4" />

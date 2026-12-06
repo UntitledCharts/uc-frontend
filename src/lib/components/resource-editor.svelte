@@ -57,7 +57,9 @@
   let loading = $state(true);
   let itemName = $state("");
   let values = $state({ title: "", subtitle: "", description: "", author: "" });
-  let tags = $state<ResourceTag[]>([]);
+  // original is the stored title of a loaded tag, so only a new or edited title needs English
+  let tags = $state<(ResourceTag & { key: number; original?: string })[]>([]);
+  let nextTagKey = 0;
   let defaults = $state({ skin: "", effect: "", particle: "", background: BUILTIN_BACKGROUND });
   let isDefault = $state(false);
   let localizedSkins = $state<{ locale: string; skin: string }[]>([]);
@@ -84,7 +86,7 @@
     resource = found;
     itemName = found.name;
     values = { title: found.title, subtitle: found.subtitle, description: found.description, author: found.author };
-    tags = found.tags.map((tag) => ({ ...tag }));
+    tags = found.tags.map((tag) => ({ ...tag, key: nextTagKey++, original: canonicalResourceText(tag.title) }));
     for (const field of DEFAULT_FIELDS) defaults[field] = defaultValue(found, field);
     isDefault = found.settings.is_default === true;
     const locales = found.settings.skin_locales;
@@ -126,9 +128,8 @@
   // compared as Sonolus reads them, so reordering translations or adding and removing an empty one isn't a change
   const comparableTags = (list: ResourceTag[]) =>
     JSON.stringify(list.map(({ title, icon }) => ({ title: canonicalResourceText(title), icon })));
-  const originalTitles = $derived(new Set(resource?.tags.map(({ title }) => canonicalResourceText(title))));
   // only a tag title that was written or edited needs English, not every title once any tag changes
-  const tagTitleEdited = (title: string) => !originalTitles.has(canonicalResourceText(title.trim()));
+  const tagTitleEdited = (tag: (typeof tags)[number]) => tag.original !== canonicalResourceText(tag.title.trim());
   const changes = $derived.by(() => {
     const out: ResourceChanges = {};
     if (!resource || itemName !== resource.name) out.name = itemName;
@@ -352,10 +353,10 @@
               {/each}
             </datalist>
           {/if}
-          {#each tags as tag, index (index)}
+          {#each tags as tag, index (tag.key)}
             <div class="grid items-start gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
               <ResourceLocalizedInput bind:value={tag.title} label={t("resources.tagTitle")} limit={limits.text.resource_title}
-                requireEnglish={tagTitleEdited(tag.title)} />
+                requireEnglish={tagTitleEdited(tag)} />
               <label class="space-y-1.5">
                 <span class="block text-sm font-medium">{t("resources.tagIcon")}</span>
                 <input type="text" bind:value={tag.icon} list={iconListId} maxlength="100" class={inputClass} />
@@ -366,7 +367,7 @@
             </div>
           {/each}
           {#if invalidTags}<p class="text-sm text-rose-600">{t("resources.invalidTag")}</p>{/if}
-          <Button variant="outline" size="sm" class="rounded-full" disabled={tags.length >= 20} onclick={() => tags.push({ title: "", icon: "" })}>
+          <Button variant="outline" size="sm" class="rounded-full" disabled={tags.length >= 20} onclick={() => tags.push({ title: "", icon: "", key: nextTagKey++ })}>
             {t("generic.addTag")}
           </Button>
         </StaffSection>
