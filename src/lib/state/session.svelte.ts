@@ -50,8 +50,10 @@ class SessionState {
 
   // reactive, so what an account loaded follows a new key for the same account too
   sessionKey = $state<string | null>(null);
-  // the session this tab took up, there before its account loads and kept if that fails
+  // the session this tab's pages belong to: the stored one it started with until an account loads, then
+  // that account's; activity goes out only under it
   heldKey: string | null = storedSessionKey();
+  private loadingKey: string | null = null;
 
   // the signed-in account's staff permissions, the api still checks every request
   can = (permission: string): boolean => !!this.user?.permissions.includes(permission);
@@ -163,9 +165,9 @@ class SessionState {
   };
 
   loadUser = async (key: string) => {
-    this.heldKey = key;
+    this.loadingKey = key;
     // a logout or another login while this was loading wins
-    const current = () => this.heldKey === key;
+    const current = () => this.loadingKey === key;
     try {
       const res = await fetch(`${API_URL}/v1/me`, { headers: bearer(key) });
       if (!current()) return;
@@ -182,6 +184,7 @@ class SessionState {
       const account = mapAccount(me.account);
       this.setUnread(me.unread_notifications ?? 0, me.unread_critical_notifications ?? 0);
 
+      this.heldKey = key;
       this.sessionKey = key;
       this.user = {
         sonolus_id: account.sonolus_id,
@@ -242,6 +245,7 @@ class SessionState {
       localStorage.removeItem(EXPIRY_KEY);
     }
     this.heldKey = null;
+    this.loadingKey = null;
     this.sessionKey = null;
     this.isLoggedIn = false;
     this.user = null;
