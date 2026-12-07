@@ -22,8 +22,12 @@
     answer: NotificationAnswer;
     permissions: string[];
   };
-  // answered ones stay until the page reloads, so what was answered shows in place
+  // answered ones stay until the page reloads or the account changes, so what was answered shows in place
   let done = $state<Row[]>([]);
+  $effect.pre(() => {
+    void session.sessionKey;
+    done = [];
+  });
   const rows = $derived<Row[]>([
     ...pending.offers.map((offer) => ({
       key: PendingAnswers.id(PendingAnswers.ofOffer(offer)),

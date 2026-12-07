@@ -76,6 +76,7 @@ export class PendingAnswers {
   // null once it's settled, the error to show otherwise
   async answer(sessionKey: string, answer: NotificationAnswer, accept: boolean): Promise<string | null> {
     const res = answer.kind === "invite" ? await answerInvite(sessionKey, answer.id, accept) : await answerOffer(sessionKey, answer.chartId, accept);
+    if (this.#key !== sessionKey) return null;
     const gone = !res.ok && (res.code === "error.collaboration.invite_not_found" || res.code === "error.ownership.offer_not_found");
     if (!res.ok && !gone) return socialFailure(res);
     const id = PendingAnswers.id(answer);
