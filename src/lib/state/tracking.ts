@@ -1,7 +1,8 @@
 import { browser } from "$app/environment";
+import { untrack } from "svelte";
 import { reportActivity, type ActivityEvent, type HistorySearch } from "$lib/data/index.js";
 import { addChart, addSearch } from "./browse-history.js";
-import { storedSessionKey } from "./session.svelte";
+import { session, storedSessionKey } from "./session.svelte";
 
 // What the site learns interests from. A signed-in visitor's activity goes out in batches every half a
 // minute and whenever the page is hidden; a logged-out browser only keeps a history for its next login.
@@ -14,6 +15,9 @@ let queue: ActivityEvent[] = [];
 let queueKey: string | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 
+// the session this tab's pages belong to: the one it signed in with, or the stored one while that loads
+const viewKey = (): string | null => untrack(() => (session.loading ? storedSessionKey() : session.sessionKey));
+
 function flush(keepalive = false): void {
   if (timer) clearTimeout(timer);
   timer = null;
@@ -24,8 +28,8 @@ function flush(keepalive = false): void {
 
 // timed events of one chart add up until they're sent, so a song played in parts counts as one listen
 function queueEvent(event: ActivityEvent): void {
-  const key = browser ? storedSessionKey() : null;
-  if (!key) return;
+  const key = browser ? viewKey() : null;
+  if (!key || key !== storedSessionKey()) return;
   if (key !== queueKey) {
     queue = [];
     queueKey = key;
@@ -61,14 +65,14 @@ export class Stopwatch {
   start(): void {
     if (this.since !== null) return;
     this.since = performance.now();
-    this.key = storedSessionKey();
+    this.key = viewKey();
   }
 
   stop(): void {
     if (this.since === null) return;
     const seconds = (performance.now() - this.since) / 1000;
     this.since = null;
-    if (storedSessionKey() === this.key) queueEvent({ type: this.type, chart_id: this.chartId, seconds });
+    if (viewKey() === this.key) queueEvent({ type: this.type, chart_id: this.chartId, seconds });
   }
 
   end(): void {
