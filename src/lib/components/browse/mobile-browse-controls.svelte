@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { tagPicked } from "$lib/state/tracking.js";
   import { t } from "$lib/i18n.svelte.js";
   import Select from "$lib/components/select.svelte";
   import TagFilter from "$lib/components/tag-filter.svelte";
   import { cn } from "$lib/utils.js";
   import { searchTypes, browseSortOptions, orderOptions, activeFilterCount, difficultyOptions, ratedOptions, type Filters } from "$lib/data/index.js";
-  import { RiSearchLine, RiCloseLine, RiEqualizerLine, RiStarFill, RiArrowDownSLine, RiHeart3Fill } from "$lib/icons.js";
+  import { RiSearchLine, RiCloseLine, RiEqualizerLine, RiStarFill, RiArrowDownSLine, RiHeart3Fill, RiUserFollowLine } from "$lib/icons.js";
   import { session } from "$lib/state/session.svelte";
 
   // Same controls as the desktop filter bar, packed for a phone: search, then type/sort/order as
@@ -100,6 +101,15 @@
           <RiHeart3Fill class="size-3.5" />
           {t("browse.likedByMe")}
         </button>
+        <button
+          type="button"
+          onclick={() => (filters.following = !filters.following)}
+          aria-pressed={filters.following}
+          class={cn(chip, filters.following ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground")}
+        >
+          <RiUserFollowLine class="size-3.5" />
+          {t("browse.following")}
+        </button>
       {/if}
     {/if}
     {#if isAdvanced}
@@ -148,7 +158,7 @@
       <Select bind:value={filters.difficulty} options={difficulties} ariaLabel={t("generic.difficulty")} class="w-full" />
     </div>
     <div class="col-span-2">
-      <TagFilter bind:filter={filters.tagFilter} />
+      <TagFilter bind:filter={filters.tagFilter} oninclude={tagPicked} />
     </div>
     <label class="col-span-2 space-y-1">
       <span class="text-muted-foreground text-xs">{t("browse.titleIncludes")}</span>

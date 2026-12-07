@@ -10,17 +10,18 @@
   import RichTextView from "$lib/components/rich-text.svelte";
   import SeverityLabel from "$lib/components/severity-label.svelte";
   import ConfirmDialog from "$lib/components/confirm-dialog.svelte";
+  import AnswerButtons from "$lib/components/answer-buttons.svelte";
   import { t } from "$lib/i18n.svelte.js";
   import { cn } from "$lib/utils.js";
   import { page } from "$app/state";
   import { session } from "$lib/state/session.svelte";
   import { PagedList } from "$lib/state/paged-list.svelte.js";
+  import { PendingAnswers } from "$lib/state/pending-answers.svelte.js";
   import {
     deleteNotification,
     fetchNotifications,
     fetchUnreadNotifications,
     fullDate,
-    levelPath,
     markNotificationsRead,
     NOTIFICATION_KINDS,
     relativeTime,
@@ -45,6 +46,7 @@
     { kind: null, key: "generic.all" },
     { kind: "charts", key: "generic.charts" },
     { kind: "comments", key: "notifications.kinds.comments" },
+    { kind: "social", key: "notifications.kinds.social" },
     { kind: "account", key: "generic.account" },
     { kind: "staff", key: "notifications.kinds.staff" },
   ];
@@ -83,6 +85,14 @@
       unreadRows = rows;
     }
     return { data: rows.slice(index * size, (index + 1) * size), pageCount: Math.max(1, Math.ceil(rows.length / size)) };
+  });
+
+  // invites and offers on screen can be answered while they're pending, which one list call tells for all
+  const pending = new PendingAnswers();
+  const answerable = $derived(list.items.some((item) => renderNotification(item).answer));
+  $effect(() => {
+    const sessionKey = session.sessionKey;
+    if (sessionKey && answerable && !pending.loaded) void pending.load(fetch, sessionKey);
   });
 
   // what's on screen is read, a load that was replaced before it showed marks nothing
@@ -227,8 +237,8 @@
                 <li class={cn("flex items-start gap-3 px-4 py-3", !item.is_read && "bg-primary/5")}>
                   <span class={cn("mt-2 size-2 shrink-0 rounded-full", item.is_read ? "bg-transparent" : "bg-primary")} aria-hidden="true"></span>
                   <div class="min-w-0 flex-1">
-                    {#if shown.chartId}
-                      <a href={levelPath(shown.chartId)} class="link block text-sm font-medium wrap-break-word">
+                    {#if shown.href}
+                      <a href={shown.href} class="link block text-sm font-medium wrap-break-word">
                         <RichTextView parts={shown.title} />
                       </a>
                     {:else}
@@ -244,6 +254,9 @@
                         <p class="text-muted-foreground font-semibold">{shown.quote.label}</p>
                         <p class="text-muted-foreground wrap-break-word whitespace-pre-line"><FormattedText text={shown.quote.text} /></p>
                       </div>
+                    {/if}
+                    {#if shown.answer}
+                      <AnswerButtons {pending} answer={shown.answer} />
                     {/if}
                     <p class="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-1.5 text-xs">
                       <SeverityLabel severity={item.severity} />

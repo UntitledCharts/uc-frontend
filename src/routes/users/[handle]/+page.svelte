@@ -3,6 +3,9 @@
   import SiteHeader from "$lib/components/site-header.svelte";
   import SiteFooter from "$lib/components/site-footer.svelte";
   import AccountMenu from "$lib/components/account-menu.svelte";
+  import FollowButton from "$lib/components/follow-button.svelte";
+  import FollowListDialog from "$lib/components/follow-list-dialog.svelte";
+  import Button from "$lib/components/button.svelte";
   import { session } from "$lib/state/session.svelte";
   import CoverArt from "$lib/components/cover-art.svelte";
   import ChartCard from "$lib/components/chart-card.svelte";
@@ -22,16 +25,61 @@
   import { ambientFrom, ambientStyle, tintPage, type Ambient } from "$lib/ambient.js";
   import {
     fetchCharts,
+    fetchProfile,
+    unblockAccount,
+    socialFailure,
     compact,
     profileUrl,
     bannerUrl,
     type Chart,
+    type ProfileViewer,
   } from "$lib/data/index.js";
   import { RiArrowLeftLine, RiHeart3Fill, RiShareLine, RiEditLine } from "$lib/icons.js";
 
   let { data } = $props();
   const account = $derived(data.account);
   const isMe = $derived(session.user?.sonolus_id === account.sonolus_id);
+
+  // the server renders without a session, so the browser asks how the viewer stands with the account
+  let viewer = $state<ProfileViewer | null>(null);
+  let followedAtLoad = $state(false);
+  $effect(() => {
+    const id = account.sonolus_id;
+    const key = session.loading ? null : session.sessionKey;
+    viewer = null;
+    followedAtLoad = false;
+    if (!key) return;
+    let alive = true;
+    fetchProfile(fetch, id, key).then((profile) => {
+      if (!alive) return;
+      viewer = profile?.viewer ?? null;
+      followedAtLoad = !!viewer?.following;
+    });
+    return () => {
+      alive = false;
+    };
+  });
+  const followers = $derived(account.followers + (viewer?.following ? 1 : 0) - (followedAtLoad ? 1 : 0));
+
+  let listOpen = $state(false);
+  let list = $state<"followers" | "following">("followers");
+  function openList(which: "followers" | "following") {
+    list = which;
+    listOpen = true;
+  }
+
+  let unblocking = $state(false);
+  let unblockError = $state<string | null>(null);
+  async function unblock() {
+    const key = session.sessionKey;
+    if (!key || !viewer) return;
+    unblocking = true;
+    unblockError = null;
+    const res = await unblockAccount(key, account.sonolus_id);
+    unblocking = false;
+    if (res.ok) viewer = { ...viewer, blocked: false };
+    else unblockError = socialFailure(res);
+  }
 
   // tint the page with the banner's main colour
   let ambient = $state<Ambient | null>(null);
@@ -178,9 +226,20 @@
             <AccountBadges badges={account.badges} class="size-6 sm:size-7" />
           </div>
           <p class="text-muted-foreground text-sm tabular-nums">#{account.sonolus_handle}</p>
+          <p class="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm sm:justify-start">
+            <button type="button" onclick={() => openList("followers")} class="hover:underline">
+              <span class="font-semibold tabular-nums">{compact(followers)}</span>
+              <span class="text-muted-foreground">{followers === 1 ? t("social.followerLabel") : t("social.followersLabel")}</span>
+            </button>
+            <button type="button" onclick={() => openList("following")} class="hover:underline">
+              <span class="font-semibold tabular-nums">{compact(account.following)}</span>
+              <span class="text-muted-foreground">{t("social.followingLabel")}</span>
+            </button>
+          </p>
         </div>
 
         <div class="flex w-full flex-wrap gap-2 sm:w-auto sm:shrink-0">
+          <FollowButton accountId={account.sonolus_id} bind:viewer />
           <a
             href={`/browse?sonolus_handle_is=${account.sonolus_handle}`}
             class="bg-primary text-primary-foreground! inline-flex h-11 flex-1 items-center justify-center rounded-xl px-5 text-sm font-semibold shadow-sm transition-opacity hover:opacity-90 sm:flex-none"
@@ -204,8 +263,7 @@
               <span>{t("userProfile.editProfile")}</span>
             </a>
           {/if}
-          <!-- admins only; it checks that itself -->
-          <AccountMenu {account} />
+          <AccountMenu {account} bind:viewer />
         </div>
       </div>
 
@@ -244,6 +302,18 @@
       </dl>
     </div>
   </section>
+
+  {#if viewer?.blocked}
+    <div class="flex flex-col gap-3 rounded-2xl border border-rose-400/40 bg-rose-400/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="space-y-0.5">
+        <p class="text-sm font-semibold">{t("social.blockedBanner")}</p>
+        {#if unblockError}<p role="alert" class="text-sm text-rose-500">{unblockError}</p>{/if}
+      </div>
+      <Button type="button" size="sm" variant="outline" disabled={unblocking} onclick={unblock} class="shrink-0 rounded-full">
+        {t("social.unblock")}
+      </Button>
+    </div>
+  {/if}
 
   <AdSlot />
 
@@ -325,5 +395,7 @@
   </div>
 </main>
 </div>
+
+<FollowListDialog bind:open={listOpen} accountId={account.sonolus_id} {list} count={list === "followers" ? followers : account.following} />
 
 <SiteFooter />

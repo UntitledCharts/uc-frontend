@@ -7,8 +7,25 @@
   import ChartSkeleton from "$lib/components/chart-skeleton.svelte";
   import Seo from "$lib/components/seo.svelte";
   import AdSlot from "$lib/components/ad-slot.svelte";
+  import { session } from "$lib/state/session.svelte";
+  import { fetchChartsWindow, type Chart } from "$lib/data/index.js";
 
   let { data } = $props();
+
+  // the newest charts by accounts the viewer follows; the server has no session, so this loads in the browser
+  let following = $state<Chart[]>([]);
+  $effect(() => {
+    const key = session.sessionKey;
+    following = [];
+    if (!key) return;
+    let alive = true;
+    fetchChartsWindow(fetch, { following: true, sort_by: "published_at", sort_order: "desc" }, 0, 12, key).then((r) => {
+      if (alive) following = r.data;
+    });
+    return () => {
+      alive = false;
+    };
+  });
 </script>
 
 <Seo />
@@ -32,6 +49,10 @@
   <FeaturedHero charts={data.featured} />
 
   <AdSlot fullWidth={false} />
+
+  {#if following.length}
+    <ChartSection title={t("home.following")} charts={following} href="/browse?following=1" carousel />
+  {/if}
 
   <ChartSection title={t("generic.staffPicks")} charts={data.staffPicks} href="/browse?staff=1" carousel />
 

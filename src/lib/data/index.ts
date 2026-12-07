@@ -9,6 +9,7 @@ export * from "./tag-filter.js";
 export * from "./chart-fields.js";
 export * from "./review-queue.js";
 export * from "./notifications.js";
+export * from "./social.js";
 export * from "./staff.js";
 export * from "./paths.js";
 export * from "./reports.js";

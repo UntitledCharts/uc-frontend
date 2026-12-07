@@ -29,10 +29,9 @@ export const load: PageLoad = async ({ params, fetch }) => {
 
   return {
     chart,
-    isOwner: !!details?.viewer.is_owner,
-    // owners and collaborators can't report the chart, unknown when it loaded without a session
-    viewerOwns: details && key ? details.viewer.is_owner || details.viewer.chart_permissions.length > 0 : null,
-    // the session viewerOwns was worked out for, another one asks again
+    // how the viewer stands with the chart, unknown when it loaded without a session
+    viewer: details && key ? details.viewer : null,
+    // the session viewer was worked out for, another one asks again
     viewerKey: details && key ? key : null,
     // owner, collaborators with read access and staff who can see hidden charts get the scheduled notice
     hasAccess:

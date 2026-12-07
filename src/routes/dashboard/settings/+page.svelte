@@ -16,6 +16,7 @@
   import AuthorizedApps from "$lib/components/authorized-apps.svelte";
   import ConnectionsSettings from "$lib/components/connections-settings.svelte";
   import NotificationSettings from "$lib/components/notification-settings.svelte";
+  import BlockedAccounts from "$lib/components/blocked-accounts.svelte";
   import { prefs, setPref, loadPrefs, type DashboardCardStyle } from "$lib/state/preferences.svelte.js";
   import { session } from "$lib/state/session.svelte";
   import {
@@ -36,13 +37,14 @@
   import { RiImageEditLine, RiDeleteBinLine, RiCheckLine, RiHeart3Fill, RiLoginBoxLine } from "$lib/icons.js";
 
   // one card with the sections in tabs down the side, the open tab lives in the url; logged out only appearance shows
-  type Tab = "profile" | "appearance" | "notifications" | "connections" | "apps";
+  type Tab = "profile" | "appearance" | "notifications" | "blocked" | "connections" | "apps";
   const tabs = $derived.by(() => {
     const list: { value: Tab; label: string }[] = [];
     if (session.isLoggedIn) list.push({ value: "profile", label: t("settings.profile") });
     list.push({ value: "appearance", label: t("settings.appearance") });
     if (session.isLoggedIn) {
       list.push({ value: "notifications", label: t("generic.notifications") });
+      list.push({ value: "blocked", label: t("settings.blocked") });
       if (((page.data.providers ?? []) as Provider[]).length) list.push({ value: "connections", label: t("settings.connections") });
       list.push({ value: "apps", label: t("oauth.authorizedApps") });
     }
@@ -436,6 +438,8 @@
           </section>
         {:else if tab === "notifications"}
           <NotificationSettings />
+        {:else if tab === "blocked"}
+          <BlockedAccounts />
         {:else if tab === "connections"}
           <ConnectionsSettings />
         {:else if tab === "apps"}

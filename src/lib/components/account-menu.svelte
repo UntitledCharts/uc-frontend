@@ -4,18 +4,24 @@
   import { invalidateAll } from "$app/navigation";
   import { session } from "$lib/state/session.svelte";
   import { accountAction, type AccountAction } from "$lib/data/staff.js";
-  import type { Account } from "$lib/data/index.js";
+  import { blockAccount, socialFailure, unblockAccount, type Account, type ProfileViewer } from "$lib/data/index.js";
   import Modal from "./modal.svelte";
   import Button from "./button.svelte";
+  import ConfirmDialog from "./confirm-dialog.svelte";
   import OptionsMenu, { menuRow } from "./options-menu.svelte";
-  import { RiForbidLine, RiShieldUserLine, RiShieldStarLine } from "$lib/icons.js";
+  import { RiForbidLine, RiShieldUserLine, RiShieldStarLine, RiUserForbidLine } from "$lib/icons.js";
 
-  // Account moderation on a profile page, behind its options (⋯). It checks the signed-in role itself:
-  // only admins see it, and never on their own page. The API checks again on every action, since each
-  // one is sent with the admin's own session. Every action asks once before it runs.
-  let { account, class: className }: { account: Account; class?: string } = $props();
+  // A profile's options (⋯): blocking for anyone signed in, and account moderation for admins. Neither
+  // shows on the viewer's own page. The API checks again on every action, since each one is sent with the
+  // viewer's own session. Every action asks once before it runs.
+  let {
+    account,
+    viewer = $bindable(),
+    class: className,
+  }: { account: Account; viewer: ProfileViewer | null; class?: string } = $props();
 
-  const allowed = $derived(session.user?.role === "Admin" && session.user.handle !== account.sonolus_handle);
+  const admin = $derived(session.user?.role === "Admin" && session.user.handle !== account.sonolus_handle);
+  const canBlock = $derived(!!viewer && !!session.user && session.user.sonolus_id !== account.sonolus_id);
 
   type Item = { action: AccountAction; key: string; danger?: boolean; icon: typeof RiForbidLine };
   const actions = $derived<Item[]>([
@@ -26,12 +32,13 @@
 
   let pending = $state<Item | null>(null);
   let confirmOpen = $state(false);
+  let blockOpen = $state(false);
   let busy = $state(false);
   let message = $state<{ ok: boolean; text: string } | null>(null);
 
   async function confirm() {
     const key = session.sessionKey;
-    if (!key || !pending || !allowed) return;
+    if (!key || !pending || !admin) return;
     busy = true;
     const res = await accountAction(key, account.sonolus_id, pending.action);
     busy = false;
@@ -39,30 +46,67 @@
     message = res.ok ? { ok: true, text: t("generic.saved") } : { ok: false, text: res.error };
     if (res.ok) await invalidateAll();
   }
+
+  async function block(): Promise<string | null> {
+    const key = session.sessionKey;
+    if (!key || !viewer) return null;
+    const res = await blockAccount(key, account.sonolus_id);
+    if (!res.ok) return socialFailure(res);
+    viewer = { following: false, notify: false, blocked: true };
+    return null;
+  }
+
+  async function unblock() {
+    const key = session.sessionKey;
+    if (!key || !viewer) return;
+    message = null;
+    const res = await unblockAccount(key, account.sonolus_id);
+    if (res.ok) viewer = { ...viewer, blocked: false };
+    else message = { ok: false, text: socialFailure(res) };
+  }
 </script>
 
-{#if allowed}
-  <OptionsMenu label={t("staff.title")} class={cn("hover:bg-muted size-11 rounded-xl border", className)}>
+{#if admin || canBlock}
+  <OptionsMenu label={t("social.accountOptions")} class={cn("hover:bg-muted size-11 rounded-xl border", className)}>
     {#snippet items({ big, close })}
-      <p class="text-muted-foreground px-3 pt-1 pb-1 text-xs font-medium">{t("staff.title")}</p>
-      {#each actions as a (a.action)}
+      {#if canBlock && viewer}
         <button
           type="button"
           role="menuitem"
           onclick={() => {
             close();
             message = null;
-            pending = a;
-            confirmOpen = true;
+            if (viewer?.blocked) void unblock();
+            else blockOpen = true;
           }}
-          class={menuRow(big, a.danger)}
+          class={menuRow(big, !viewer.blocked)}
         >
-          <a.icon class="size-4 shrink-0" />{t(a.key)}
+          <RiUserForbidLine class="size-4 shrink-0" />{viewer.blocked ? t("social.unblock") : t("social.block")}
         </button>
-      {/each}
+      {/if}
+      {#if admin}
+        <p class="text-muted-foreground px-3 pt-1 pb-1 text-xs font-medium">{t("staff.title")}</p>
+        {#each actions as a (a.action)}
+          <button
+            type="button"
+            role="menuitem"
+            onclick={() => {
+              close();
+              message = null;
+              pending = a;
+              confirmOpen = true;
+            }}
+            class={menuRow(big, a.danger)}
+          >
+            <a.icon class="size-4 shrink-0" />{t(a.key)}
+          </button>
+        {/each}
+      {/if}
     {/snippet}
   </OptionsMenu>
+{/if}
 
+{#if admin}
   <Modal bind:open={confirmOpen}>
     <div role="alertdialog" aria-labelledby="account-confirm-title" class="space-y-4 p-1">
       <h2 id="account-confirm-title" class="text-lg font-semibold">
@@ -82,6 +126,15 @@
     </div>
   </Modal>
 {/if}
+
+<ConfirmDialog
+  bind:open={blockOpen}
+  title={t("social.blockTitle", [account.sonolus_username])}
+  body={t("social.blockBody")}
+  confirmLabel={t("social.block")}
+  danger
+  onconfirm={block}
+/>
 
 {#if message}
   <p class={cn("w-full text-xs sm:w-auto", message.ok ? "text-emerald-500" : "text-rose-500")} role="status">{message.text}</p>

@@ -1,4 +1,5 @@
-import { API_URL, bearer, mapAccount, onUnauthorized, profileUrl, bannerUrl, STAFF_PERMISSIONS } from "$lib/data/index.js";
+import { API_URL, bearer, mapAccount, mergeHistory, onUnauthorized, profileUrl, bannerUrl, STAFF_PERMISSIONS } from "$lib/data/index.js";
+import { clearHistory, storedHistory } from "./browse-history.js";
 import { browser } from "$app/environment";
 import { SONOLUS_HOST } from "$lib/config.js";
 
@@ -88,11 +89,14 @@ class SessionState {
     }
   };
 
-  // stores a new session from any login, Sonolus or a linked provider
+  // stores a new session from any login, Sonolus or a linked provider; what this browser looked at while
+  // logged out goes to the account once
   signIn = async (key: string, expiresAt: number) => {
     localStorage.setItem(SESSION_KEY, key);
     localStorage.setItem(EXPIRY_KEY, String(expiresAt));
     await this.loadUser(key);
+    const history = storedHistory();
+    if (this.isLoggedIn && history && (await mergeHistory(key, history)).ok) clearHistory();
   };
 
   // no "noopener" here: with it, window.open always returns null and a blocked popup can't be detected
