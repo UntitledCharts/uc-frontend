@@ -16,7 +16,7 @@
 	import { afterNavigate, beforeNavigate } from "$app/navigation";
 	import { setPendingNavigation } from "$lib/load-failure.js";
 	import { dev } from "$app/environment";
-	import { ADSENSE_SRC, adScript, adsReady } from "$lib/state/ads.svelte.js";
+	import { ADSENSE_SRC, adScript, adsReady, watchForVisitor } from "$lib/state/ads.svelte.js";
 	import { ADS_ENABLED } from "$lib/config.js";
 	import { fontCss } from "$lib/fonts.js";
 
@@ -52,6 +52,7 @@
 		restoreAccent();
 		loadPrefs();
 		session.init();
+		if (!dev && ADS_ENABLED) return watchForVisitor();
 	});
 
 	// notifications that came in meanwhile show up once the tab is looked at again

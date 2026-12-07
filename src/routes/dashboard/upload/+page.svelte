@@ -115,7 +115,7 @@
 
 <Seo title={t("generic.uploadChart")} metaTitle="Upload chart" />
 
-<main class="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+<main class="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
   <a
     href="/dashboard"
     class="text-muted-foreground hover:text-foreground group inline-flex items-center gap-1.5 text-sm transition-colors"

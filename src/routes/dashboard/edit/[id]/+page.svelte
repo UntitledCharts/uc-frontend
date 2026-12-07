@@ -32,6 +32,7 @@
   import CollaboratorsPanel from "$lib/components/collaborators-panel.svelte";
   import TransferOwnership from "$lib/components/transfer-ownership.svelte";
   import { RiArrowLeftLine, RiEditLine, RiDeleteBinLine, RiEyeLine, RiLogoutCircleRLine } from "$lib/icons.js";
+  import { cn } from "$lib/utils.js";
 
   let { data } = $props();
 
@@ -160,7 +161,7 @@
 
 <Seo title={t("edit.edit", [chart.title])} metaTitle={`Edit ${chart.title}`} />
 
-<main class="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+<main class="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
   <a
     href="/dashboard"
     class="text-muted-foreground hover:text-foreground group inline-flex items-center gap-1.5 text-sm transition-colors"
@@ -189,73 +190,72 @@
     </div>
   {/if}
 
-  {#if editsDetails || editsFiles}
-    <form onsubmit={submit} class="space-y-6">
-      {#if editsDetails}
-        <fieldset class="bg-card clear-both rounded-2xl border p-5">
-          <legend class="float-left mb-4 w-full text-base font-semibold">{t("generic.chartDetails")}</legend>
-          <ChartFields
-            bind:values={fields}
-            {limits}
-            {decimalRating}
-            difficultyRequired={keepsDifficulty}
-            descriptionRequired={!!chart.description}
+  <form onsubmit={submit} class="space-y-6">
+    <!-- read-only without edit.metadata, so the chart can still be recognized -->
+    <fieldset disabled={!editsDetails} class={cn("bg-card clear-both rounded-2xl border p-5", !editsDetails && "opacity-60")}>
+      <legend class="float-left mb-4 w-full text-base font-semibold">{t("generic.chartDetails")}</legend>
+      <ChartFields
+        bind:values={fields}
+        {limits}
+        {decimalRating}
+        difficultyRequired={keepsDifficulty}
+        descriptionRequired={!!chart.description}
+      />
+    </fieldset>
+
+    {#if editsFiles}
+      <fieldset class="bg-card clear-both rounded-2xl border p-5">
+        <legend class="float-left mb-4 w-full text-base font-semibold">{t("generic.files")}</legend>
+        <div class="clear-both grid gap-4 sm:grid-cols-2">
+          <FileSlot
+            kind="chart"
+            label={t("generic.chartFile")}
+            limit={limits.files.chart}
+            bind:file={chartFile}
+            stored={{ src: null, label: t("edit.currentChartFile") }}
+            class="sm:col-span-2"
           />
-        </fieldset>
-      {/if}
+          <FileSlot
+            kind="jacket"
+            label={t("generic.jacket")}
+            limit={limits.files.jacket}
+            bind:file={jacketFile}
+            stored={{ src: coverUrl(chart), label: t("edit.currentJacket") }}
+          />
+          <FileSlot
+            kind="background"
+            label={t("generic.backgroundImage")}
+            limit={limits.files.background}
+            bind:file={backgroundFile}
+            stored={chart.files.background ? { src: chart.files.background, label: t("edit.currentBackground") } : null}
+            emptyLabel={t("edit.noBackgroundSet")}
+            optional
+            removed={removeBackground}
+            onremovestored={() => (confirmOpen = true)}
+            onundoremove={() => (removeBackground = false)}
+            onpick={() => (removeBackground = false)}
+          />
+          <FileSlot
+            kind="audio"
+            label={t("generic.musicFile")}
+            limit={limits.files.audio}
+            minSeconds={limits.min_music_seconds}
+            bind:file={audioFile}
+            stored={{ src: bgmProxyUrl(chart), label: t("edit.currentMusicFile") }}
+          />
+          <FileSlot
+            kind="preview"
+            label={t("generic.musicPreview")}
+            limit={limits.files.preview}
+            bind:file={previewFile}
+            stored={chart.files.preview ? { src: previewProxyUrl(chart), label: t("edit.currentMusicPreview") } : null}
+            emptyLabel={t("edit.noPreviewSet")}
+          />
+        </div>
+      </fieldset>
+    {/if}
 
-      {#if editsFiles}
-        <fieldset class="bg-card clear-both rounded-2xl border p-5">
-          <legend class="float-left mb-4 w-full text-base font-semibold">{t("generic.files")}</legend>
-          <div class="clear-both grid gap-4 sm:grid-cols-2">
-            <FileSlot
-              kind="chart"
-              label={t("generic.chartFile")}
-              limit={limits.files.chart}
-              bind:file={chartFile}
-              stored={{ src: null, label: t("edit.currentChartFile") }}
-              class="sm:col-span-2"
-            />
-            <FileSlot
-              kind="jacket"
-              label={t("generic.jacket")}
-              limit={limits.files.jacket}
-              bind:file={jacketFile}
-              stored={{ src: coverUrl(chart), label: t("edit.currentJacket") }}
-            />
-            <FileSlot
-              kind="background"
-              label={t("generic.backgroundImage")}
-              limit={limits.files.background}
-              bind:file={backgroundFile}
-              stored={chart.files.background ? { src: chart.files.background, label: t("edit.currentBackground") } : null}
-              emptyLabel={t("edit.noBackgroundSet")}
-              optional
-              removed={removeBackground}
-              onremovestored={() => (confirmOpen = true)}
-              onundoremove={() => (removeBackground = false)}
-              onpick={() => (removeBackground = false)}
-            />
-            <FileSlot
-              kind="audio"
-              label={t("generic.musicFile")}
-              limit={limits.files.audio}
-              minSeconds={limits.min_music_seconds}
-              bind:file={audioFile}
-              stored={{ src: bgmProxyUrl(chart), label: t("edit.currentMusicFile") }}
-            />
-            <FileSlot
-              kind="preview"
-              label={t("generic.musicPreview")}
-              limit={limits.files.preview}
-              bind:file={previewFile}
-              stored={chart.files.preview ? { src: previewProxyUrl(chart), label: t("edit.currentMusicPreview") } : null}
-              emptyLabel={t("edit.noPreviewSet")}
-            />
-          </div>
-        </fieldset>
-      {/if}
-
+    {#if editsDetails || editsFiles}
       <div class="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
         <Button href={cancelHref} variant="outline" type="button" class="rounded-full">
           {t("generic.cancel")}
@@ -265,8 +265,8 @@
           {submitting ? t("generic.saving") : t("generic.saveChanges")}
         </Button>
       </div>
-    </form>
-  {/if}
+    {/if}
+  </form>
 
   {#if may("visibility")}
     <section class="bg-card flex flex-col gap-3 rounded-2xl border p-5 sm:flex-row sm:items-center sm:justify-between">

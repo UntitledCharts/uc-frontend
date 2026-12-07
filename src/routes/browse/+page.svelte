@@ -134,8 +134,15 @@
     return () => clearTimeout(timer);
   });
 
+  // mashing Random brings new ads at most once a minute
+  const REROLL_AD_MS = 60_000;
+  let adRound = $state(0);
+  let adRoundAt = Date.now();
   function reroll() {
     rerollNonce++;
+    if (Date.now() - adRoundAt < REROLL_AD_MS) return;
+    adRound++;
+    adRoundAt = Date.now();
   }
 
   function reset() {
@@ -221,7 +228,7 @@
     </div>
   </div>
 
-  <AdSlot refresh={`${current}:${rerollNonce}`} />
+  <AdSlot refresh={`${current}:${adRound}`} />
 
   {#if loading}
     <div class="space-y-2.5 md:hidden">
@@ -279,7 +286,7 @@
   {/if}
 
   {#if charts.length}
-    <AdSlot refresh={`${current}:${rerollNonce}`} />
+    <AdSlot refresh={`${current}:${adRound}`} />
   {/if}
 
   {#if filters.searchType === "random"}

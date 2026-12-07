@@ -286,8 +286,6 @@
     </p>
   {/if}
 
-  <AdSlot />
-
   <section class="bg-card overflow-hidden rounded-3xl border">
     <div class="relative h-32 sm:h-48">
       {#if backgroundUrl(chart)}
@@ -446,6 +444,9 @@
     </div>
   </section>
 
+  <!-- below the header card, never above "Open in Sonolus", and kept clear of the preview's controls -->
+  <AdSlot class="mb-10" />
+
   <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
     {#if chartFileProxyUrl(chart)}
       <div class="min-w-0 space-y-6">
@@ -457,7 +458,7 @@
             bgUrl={backgroundUrl(chart)}
           />
         {/key}
-        <AdSlot />
+        <AdSlot class="mt-10" />
       </div>
     {/if}
 
