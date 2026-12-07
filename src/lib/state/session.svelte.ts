@@ -101,8 +101,9 @@ class SessionState {
     localStorage.setItem(SESSION_KEY, key);
     localStorage.setItem(EXPIRY_KEY, String(expiresAt));
     await this.loadUser(key);
+    if (!this.isLoggedIn || this.sessionKey !== key) return;
     const history = storedHistory();
-    if (this.isLoggedIn && history && (await mergeHistory(key, history)).ok) forgetHistory(history);
+    if (history && (await mergeHistory(key, history)).ok) forgetHistory(history);
   };
 
   // no "noopener" here: with it, window.open always returns null and a blocked popup can't be detected
@@ -163,8 +164,11 @@ class SessionState {
 
   loadUser = async (key: string) => {
     this.heldKey = key;
+    // a logout or another login while this was loading wins
+    const current = () => this.heldKey === key;
     try {
       const res = await fetch(`${API_URL}/v1/me`, { headers: bearer(key) });
+      if (!current()) return;
       if (!res.ok) {
         if (res.status === 401) this.reject(key);
         return;
@@ -174,6 +178,7 @@ class SessionState {
         unread_notifications?: number;
         unread_critical_notifications?: number;
       };
+      if (!current()) return;
       const account = mapAccount(me.account);
       this.setUnread(me.unread_notifications ?? 0, me.unread_critical_notifications ?? 0);
 
