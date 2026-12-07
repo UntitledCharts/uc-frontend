@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "@sonolus/core";
   import { goto } from "$app/navigation";
   import { onDestroy } from "svelte";
   import { navigating, page } from "$app/state";
@@ -18,6 +19,7 @@
     staffResourceHref,
     RESOURCE_KIND_LABELS,
     RESOURCE_SLOTS,
+    RESOURCE_TRANSLATION_LOCALES,
     type Resource,
     type ResourceChanges,
     type ResourceKind,
@@ -25,9 +27,9 @@
   } from "$lib/data/index.js";
   import { RiArrowLeftLine, RiStackLine } from "$lib/icons.js";
   import Button from "./button.svelte";
-  import CharCount from "./char-count.svelte";
   import ConfirmDialog from "./confirm-dialog.svelte";
   import FileSlot from "./file-slot.svelte";
+  import ResourceLocalizedInput from "./resource-localized-input.svelte";
   import Seo from "./seo.svelte";
   import StaffSection from "./staff-section.svelte";
 
@@ -37,7 +39,9 @@
   const DEFAULT_FIELDS = ["skin", "effect", "particle", "background"] as const;
   const BUILTIN_BACKGROUND = "PLEASE-SELECT";
   const NAME_PATTERN = "[A-Za-z0-9_\\-]{1,64}";
-  const LOCALIZATION_EXAMPLE = '##LOCALIZE:{"en":"Hello","ko":"안녕하세요"}';
+  const iconListId = $props.id();
+  const localeListId = `${iconListId}-locales`;
+  const iconNames = Object.values(Icon).sort();
   const LOCALE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   const inputClass =
     "bg-background focus-visible:ring-ring/50 h-10 w-full rounded-xl border px-3 text-sm outline-none focus-visible:ring-2";
@@ -52,7 +56,9 @@
   let loading = $state(true);
   let itemName = $state("");
   let values = $state({ title: "", subtitle: "", description: "", author: "" });
-  let tags = $state<ResourceTag[]>([]);
+  // original is the stored title of a loaded tag, so only a new or edited title needs English
+  let tags = $state<(ResourceTag & { key: number; original?: string })[]>([]);
+  let nextTagKey = 0;
   let defaults = $state({ skin: "", effect: "", particle: "", background: BUILTIN_BACKGROUND });
   let isDefault = $state(false);
   let localizedSkins = $state<{ locale: string; skin: string }[]>([]);
@@ -79,7 +85,7 @@
     resource = found;
     itemName = found.name;
     values = { title: found.title, subtitle: found.subtitle, description: found.description, author: found.author };
-    tags = found.tags.map((tag) => ({ ...tag }));
+    tags = found.tags.map((tag) => ({ ...tag, key: nextTagKey++, original: tag.title }));
     for (const field of DEFAULT_FIELDS) defaults[field] = defaultValue(found, field);
     isDefault = found.settings.is_default === true;
     const locales = found.settings.skin_locales;
@@ -118,10 +124,14 @@
   ));
   const normalizedTags = $derived(tags.map(({ title, icon }) => ({ title: title.trim(), icon: icon.trim() })));
   const invalidTags = $derived(normalizedTags.some(({ title, icon }) => !title && !icon));
+  // only a tag title that was written or edited needs English, not every title once any tag changes
+  const tagTitleEdited = (tag: (typeof tags)[number]) => tag.original !== tag.title.trim();
   const changes = $derived.by(() => {
     const out: ResourceChanges = {};
     if (!resource || itemName !== resource.name) out.name = itemName;
-    for (const field of TEXT_FIELDS) if (!resource || values[field].trim() !== resource[field]) out[field] = values[field];
+    for (const field of TEXT_FIELDS) {
+      if (!resource || values[field].trim() !== resource[field]) out[field] = values[field];
+    }
     if (!resource || JSON.stringify(normalizedTags) !== JSON.stringify(resource.tags)) out.tags = normalizedTags;
     if (kind === "engine" && resource && catalog) {
       const settings: Record<string, unknown> = {};
@@ -264,29 +274,23 @@
             <label class="space-y-1.5 sm:col-span-2">
               <span class="block text-sm font-medium">{t("resources.name")}</span>
               <input type="text" bind:value={itemName} required maxlength="64" pattern={NAME_PATTERN} class={inputClass} />
-              {#if resource}<span class="text-muted-foreground text-xs">{t("resources.nameHelp")}</span>{/if}
             </label>
-            {#each TEXT_FIELDS as field (field)}
-              {@const limit = limits.text[`resource_${field}`]}
-              <label class={cn("space-y-1.5", field === "description" && "sm:col-span-2")}>
-                <span class="flex items-baseline justify-between gap-2">
-                  <span class="text-sm font-medium">{t(`generic.${field}`)}</span>
-                  {#if !values[field].includes("##LOCALIZE:")}<CharCount value={values[field]} max={limit} />{/if}
-                </span>
-                {#if field === "description"}
-                  <textarea
-                    bind:value={values[field]}
-                    maxlength="20000"
-                    rows="4"
-                    class="bg-background focus-visible:ring-ring/50 w-full rounded-xl border px-3 py-2 text-sm outline-none focus-visible:ring-2"
-                  ></textarea>
-                {:else}
-                  <input type="text" bind:value={values[field]} required={field === "title"} maxlength="20000" class={inputClass} />
-                {/if}
-              </label>
-            {/each}
+            <!-- remounted for each loaded or saved resource, so the inputs take it as their starting value even when the
+                 saved text is what they already show -->
+            {#key resource}
+              {#each TEXT_FIELDS as field (field)}
+                <ResourceLocalizedInput
+                  bind:value={values[field]}
+                  label={t(`generic.${field}`)}
+                  limit={limits.text[`resource_${field}`]}
+                  multiline={field === "description"}
+                  required={field === "title"}
+                  requireEnglish={changes[field] !== undefined}
+                  class={field === "description" ? "sm:col-span-2" : undefined}
+                />
+              {/each}
+            {/key}
           </div>
-          <p class="text-muted-foreground wrap-anywhere text-xs">{t("resources.localizationHint", [LOCALIZATION_EXAMPLE])}</p>
         </StaffSection>
 
         {#if kind === "engine"}
@@ -308,11 +312,14 @@
               </div>
               <fieldset class="space-y-2">
                 <legend class="text-sm font-medium">{t("resources.localizedSkins")}</legend>
+                <datalist id={localeListId}>
+                  {#each RESOURCE_TRANSLATION_LOCALES as locale (locale)}<option value={locale}></option>{/each}
+                </datalist>
                 {#each localizedSkins as row, index (index)}
                   <div class="grid items-end gap-2 sm:grid-cols-[8rem_1fr_auto]">
                     <label class="space-y-1.5">
                       <span class="block text-xs">{t("resources.locale")}</span>
-                      <input type="text" bind:value={row.locale} placeholder="en" class={inputClass} />
+                      <input type="text" bind:value={row.locale} placeholder="en" list={localeListId} class={inputClass} />
                     </label>
                     <label class="space-y-1.5">
                       <span class="block text-xs">{t("resources.localeSkin")}</span>
@@ -339,21 +346,28 @@
         {/if}
 
         <StaffSection title={t("generic.tags")}>
-          {#each tags as tag, index (index)}
-            <div class="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
-              <label class="space-y-1.5">
-                <span class="block text-sm font-medium">{t("resources.tagTitle")}</span>
-                <input type="text" bind:value={tag.title} maxlength="20000" class={inputClass} />
-              </label>
+          {#if tags.length}
+            <datalist id={iconListId}>
+              {#each iconNames as name (name)}
+                <option value={name}></option>
+              {/each}
+            </datalist>
+          {/if}
+          {#each tags as tag, index (tag.key)}
+            <div class="grid items-start gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
+              <ResourceLocalizedInput bind:value={tag.title} label={t("resources.tagTitle")} limit={limits.text.resource_title}
+                requireEnglish={tagTitleEdited(tag)} />
               <label class="space-y-1.5">
                 <span class="block text-sm font-medium">{t("resources.tagIcon")}</span>
-                <input type="text" bind:value={tag.icon} maxlength="100" class={inputClass} />
+                <input type="text" bind:value={tag.icon} list={iconListId} maxlength="100" class={inputClass} />
               </label>
-              <Button variant="ghost" size="sm" onclick={() => tags.splice(index, 1)}>{t("resources.removeTag")}</Button>
+              <Button variant="ghost" size="sm" class="justify-self-start sm:mt-6" onclick={() => tags.splice(index, 1)}>
+                {t("resources.removeTag")}
+              </Button>
             </div>
           {/each}
           {#if invalidTags}<p class="text-sm text-rose-600">{t("resources.invalidTag")}</p>{/if}
-          <Button variant="outline" size="sm" class="rounded-full" disabled={tags.length >= 20} onclick={() => tags.push({ title: "", icon: "" })}>
+          <Button variant="outline" size="sm" class="rounded-full" disabled={tags.length >= 20} onclick={() => tags.push({ title: "", icon: "", key: nextTagKey++ })}>
             {t("generic.addTag")}
           </Button>
         </StaffSection>

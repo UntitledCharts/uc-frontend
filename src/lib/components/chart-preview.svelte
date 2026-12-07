@@ -2,7 +2,7 @@
   import { t } from "$lib/i18n.svelte.js";
   import { onMount, untrack } from "svelte";
   import { Stopwatch } from "$lib/state/tracking.js";
-  import { claimPlayback, releasePlayback } from "$lib/state/now-playing.js";
+  import { claimPlayback, holdsPlayback, releasePlayback } from "$lib/state/now-playing.js";
   import { cn } from "$lib/utils.js";
   import Sheet from "./sheet.svelte";
   import PreviewResourcesDialog from "./preview-resources-dialog.svelte";
@@ -24,7 +24,9 @@
     defaultSelection,
     fetchOfficialResources,
     previewResources,
+    isSavedSkin,
     readSelection,
+    checkSkinFiles,
     saveSelection,
     type PreviewSelection,
     type Resource,
@@ -121,7 +123,9 @@
   let resourcesFailed = $state(false);
   let selection = $state<PreviewSelection | null>(null);
   let resourcesOpen = $state(false);
-  const defaults = $derived(resourceList ? defaultSelection(resourceList, i18n.lang) : null);
+  // default skins found missing on a retry, passed over for the rest of the visit
+  let unavailableSkins = $state<ReadonlySet<string>>(new Set());
+  const defaults = $derived(resourceList ? defaultSelection(resourceList, i18n.lang, unavailableSkins) : null);
   // a replay plays on the engine it was recorded with, and with the options it was recorded with
   const resources = $derived.by(() => {
     if (!resourceList || !selection) return null;
@@ -142,19 +146,38 @@
       return;
     }
     resourceList = list;
-    selection = readSelection(list, i18n.lang);
+    // skins already found unavailable stay passed over when the catalog is loaded again
+    selection = readSelection(list, i18n.lang, unavailableSkins);
+    // a saved skin is a choice only when it isn't the default, as older cookies saved every kind
+    pickedSkin = isSavedSkin(list, selection?.skin ?? "") && selection?.skin !== defaultSelection(list, i18n.lang, unavailableSkins)?.skin;
   }
 
+  // the skin the picker opened with, so a skin replaced while it was open isn't put back as if chosen
+  let pickerSkin: string | null = null;
+  $effect.pre(() => {
+    if (resourcesOpen) pickerSkin = untrack(() => selection?.skin ?? null);
+  });
+
   function applyResources(next: PreviewSelection) {
+    if (selection && next.skin === pickerSkin) next = { ...next, skin: selection.skin };
+    // A skin is chosen when the picker changes it to one other than the default; resetting it to the default is no
+    // choice. Applied along with another change, it keeps whatever it was, so a skin kept only because it couldn't be
+    // replaced yet is neither chosen nor saved.
+    if (!selection || next.skin !== selection.skin) pickedSkin = next.skin !== defaults?.skin;
+    else if (next.skin === defaults?.skin) pickedSkin = false;
     selection = next;
-    saveSelection(next, defaults);
+    saveSelection(next, defaults, pickedSkin);
   }
 
   // the engine draws the background with WebGL, which needs the pixels, and the CDN sends no CORS headers
   const engineBgUrl = $derived(bgUrl ? `/api/image-proxy?url=${encodeURIComponent(bgUrl)}` : null);
 
   // first press: the preview loads and plays as soon as it's ready
+  // whether the viewer wants it playing: set by pressing play, cleared by pausing. playing itself also turns off
+  // when a load fails, so it can't tell a failed play from a pause.
+  let wantsPlay = false;
   function start() {
+    wantsPlay = true;
     playing = true;
     reveal();
   }
@@ -190,8 +213,66 @@
     }
   });
 
+  // When a load fails, the default skin's files are checked. If they are missing, or keep failing while other files
+  // load, the next default skin takes over, chosen as the first choice was, and plays at once if nothing else has
+  // started playing since and it was meant to be playing. A skin chosen in the resource picker or saved from it stays.
+  // The replacement isn't saved.
+  let pickedSkin = false;
+  const skinFailures = new Map<string, number>();
+  // a load that works ends a run of failures, so two unrelated passing errors don't add up to an exclusion
+  $effect(() => {
+    if (status === "ready") untrack(() => selection && skinFailures.delete(selection.skin));
+  });
+  $effect(() => {
+    if (status !== "error") return;
+    const failed = attempt;
+    untrack(() => void replaceFailingSkin(failed, wantsPlay));
+  });
+
+  async function replaceFailingSkin(failed: number, wanted: boolean) {
+    const list = resourceList;
+    const current = selection;
+    const files = resources;
+    if (!list || !current || !files || pickedSkin || current.skin !== defaults?.skin) return;
+    const skin = list.find((resource) => resource.kind === "skin" && resource.name === current.skin);
+    if (!skin) return;
+    const check = await checkSkinFiles(skin, files.configuration);
+    // a retry, another pick or a new page since then makes this check stale
+    if (attempt !== failed || selection !== current || status !== "error") return;
+    if (check === "failing") {
+      const count = (skinFailures.get(skin.name) ?? 0) + 1;
+      skinFailures.set(skin.name, count);
+      if (count < 2) return;
+    } else if (check !== "missing") return;
+    unavailableSkins = new Set([...unavailableSkins, skin.name]);
+    // paused, or with something else playing now, the replacement waits for Try again rather than loading in the
+    // background or starting playback the viewer didn't ask for
+    if (wanted && holdsPlayback(player) && useNextSkin()) retry();
+  }
+
+  // the next default skin in place of one found unavailable, unless every candidate is
+  function useNextSkin(): boolean {
+    const current = selection;
+    const next = resourceList && defaultSelection(resourceList, i18n.lang, unavailableSkins)?.skin;
+    if (!current || pickedSkin || !next || unavailableSkins.has(next) || !unavailableSkins.has(current.skin)) return false;
+    selection = { ...current, skin: next };
+    return true;
+  }
+
+  // With every candidate found unavailable, Try again starts over from the first default skin, since what failed
+  // may load now. Only Try again does this, so it never repeats on its own.
+  function startSkinsOver() {
+    const current = selection;
+    if (!current || pickedSkin || !unavailableSkins.has(current.skin)) return;
+    unavailableSkins = new Set();
+    skinFailures.clear();
+    const first = resourceList && defaultSelection(resourceList, i18n.lang)?.skin;
+    if (first && first !== current.skin) selection = { ...current, skin: first };
+  }
+
   function retry() {
     if (resourcesMissing) void loadResources();
+    else if (!useNextSkin()) startSkinsOver();
     playing = false;
     status = "idle";
     attempt += 1;
@@ -201,13 +282,17 @@
   function toggle() {
     if (status !== "ready") return;
     playing = !playing;
+    wantsPlay = playing;
   }
 
+  // both start playback, so they count as asking for it like play
   function restart() {
+    wantsPlay = true;
     preview?.seekTo(PREVIEW_START, true);
   }
 
   function seek(e: Event) {
+    wantsPlay = true;
     preview?.seekTo(Number.parseFloat((e.target as HTMLInputElement).value), true);
   }
 
@@ -234,7 +319,12 @@
   }
 
   // the preview takes over from any song bar or card that was playing, and vice versa
-  const player = { stop: () => (playing = false) };
+  const player = {
+    stop: () => {
+      playing = false;
+      wantsPlay = false;
+    },
+  };
   $effect(() => {
     if (!playing) return;
     started = true;
