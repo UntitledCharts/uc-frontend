@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "$lib/i18n.svelte.js";
   import { onMount, untrack } from "svelte";
+  import { Stopwatch } from "$lib/state/tracking.js";
   import { claimPlayback, holdsPlayback, releasePlayback } from "$lib/state/now-playing.js";
   import { cn } from "$lib/utils.js";
   import Sheet from "./sheet.svelte";
@@ -49,13 +50,16 @@
   const ENGINE_SETTINGS_KEY = "unch:engine-settings-v1";
   const EFFECT_OPTIONS = ["#NOTE_EFFECT", "#LANE_EFFECT", "#SLOT_EFFECT"];
 
+  // with chartId, watching it play counts as a preview of that chart
   let {
+    chartId,
     chartUrl,
     audioUrl,
     bgUrl = null,
     replay = null,
     time = $bindable(PREVIEW_START),
   }: {
+    chartId?: string;
     chartUrl: string;
     audioUrl: string;
     bgUrl?: string | null;
@@ -71,6 +75,13 @@
   let status = $state<NonNullable<ChartPreviewProps["status"]>>("idle");
   let playing = $state(false);
   let duration = $state(0);
+
+  $effect(() => {
+    if (!chartId || !playing || status !== "ready") return;
+    const watch = new Stopwatch("preview", chartId);
+    watch.start();
+    return () => watch.end();
+  });
   let isFullscreen = $state(false);
   // fallback "fullscreen" for browsers that can't fullscreen a div (iPhone Safari)
   let pseudoFullscreen = $state(false);

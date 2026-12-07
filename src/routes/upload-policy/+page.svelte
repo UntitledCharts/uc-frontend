@@ -12,7 +12,7 @@
   let { data } = $props();
 
   const EDITOR = "https://next-sekai-editor.sonolus.com/";
-  const CHART_FORMATS = [".sus", ".usc", "LevelData", "PJSK"];
+  const CHART_FORMATS = [".sus", ".usc", ".nsld", ".nxsp", "PJSK"];
 
   const rules = $derived(uploadRules(data.limits.min_music_seconds));
   const publicRules = $derived([

@@ -2,15 +2,24 @@
   import { t } from "$lib/i18n.svelte.js";
   import { page } from "$app/state";
   import { session } from "$lib/state/session.svelte";
-  import { loginPath, postComment, type Comment } from "$lib/data/index.js";
-  import { formFailure } from "$lib/data/uploads.js";
+  import { loginPath, postComment, socialFailure, type Comment } from "$lib/data/index.js";
   import CoverArt from "./cover-art.svelte";
   import EmojiTextarea from "./emoji-textarea.svelte";
   import Button from "./button.svelte";
-  import { RiLoginBoxLine, RiSendPlaneLine } from "$lib/icons.js";
+  import { RiCloseLine, RiLoginBoxLine, RiReplyLine, RiSendPlaneLine } from "$lib/icons.js";
   import CharCount from "./char-count.svelte";
 
-  let { chartId, onposted }: { chartId: string; onposted: (comment: Comment) => void } = $props();
+  // replyTo is the comment being answered, cleared once the reply is posted or cancelled
+  let {
+    chartId,
+    replyTo = $bindable(null),
+    onposted,
+  }: { chartId: string; replyTo?: Comment | null; onposted: (comment: Comment) => void } = $props();
+
+  let field = $state<HTMLElement | null>(null);
+  $effect(() => {
+    if (replyTo) field?.querySelector("textarea")?.focus();
+  });
 
   const user = $derived(session.user);
   let text = $state("");
@@ -25,15 +34,17 @@
     e.preventDefault();
     const key = session.sessionKey;
     if (!key || !canPost) return;
+    const target = replyTo?.chart_id === chartId ? replyTo.id : undefined;
     busy = true;
     error = null;
-    const res = await postComment(key, chartId, content);
+    const res = await postComment(key, chartId, content, target);
     busy = false;
     if (res.ok) {
       text = "";
+      if (replyTo?.id === target) replyTo = null;
       onposted(res.comment);
     } else {
-      error = formFailure(res);
+      error = socialFailure(res);
     }
   }
 </script>
@@ -41,14 +52,29 @@
 {#if session.isLoggedIn && user}
   <form onsubmit={submit} class="flex gap-3">
     <CoverArt id={user.username} title={user.username} src={user.avatar} rounded="rounded-full" class="size-9 shrink-0" />
-    <div class="min-w-0 flex-1 space-y-2">
+    <div bind:this={field} class="min-w-0 flex-1 space-y-2">
+      {#if replyTo}
+        <div class="bg-muted/50 flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs">
+          <RiReplyLine class="text-muted-foreground size-3.5 shrink-0" />
+          <span class="min-w-0 flex-1 truncate">{t("social.replyingTo", [`${replyTo.account.sonolus_username}#${replyTo.account.sonolus_handle}`])}</span>
+          <button
+            type="button"
+            onclick={() => (replyTo = null)}
+            aria-label={t("social.cancelReply")}
+            title={t("social.cancelReply")}
+            class="text-muted-foreground hover:text-foreground hover:bg-muted grid size-6 shrink-0 place-items-center rounded-full"
+          >
+            <RiCloseLine class="size-3.5" />
+          </button>
+        </div>
+      {/if}
       <label class="block">
         <span class="sr-only">{t("levelDetail.writeComment")}</span>
         <EmojiTextarea
           bind:value={text}
           rows={3}
           maxlength={max}
-          placeholder={t("levelDetail.writeComment")}
+          placeholder={replyTo ? t("social.writeReply") : t("levelDetail.writeComment")}
           class="bg-card focus-visible:ring-ring/50 w-full resize-y rounded-xl border px-3 py-2.5 text-sm outline-none focus-visible:ring-2"
         />
       </label>

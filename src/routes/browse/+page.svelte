@@ -17,6 +17,7 @@
   import { replaceState } from "$app/navigation";
   import { ogSiteUrl } from "$lib/config.js";
   import { session } from "$lib/state/session.svelte";
+  import { searched } from "$lib/state/tracking.js";
   import {
     fetchChartsWindow,
     fetchRandomCharts,
@@ -29,6 +30,7 @@
     tagFilterToParam,
     type Filters,
     type Chart,
+    type HistorySearch,
   } from "$lib/data/index.js";
   import { RiListUnordered, RiGridFill, RiEmotionSadLine, RiSearchLine } from "$lib/icons.js";
   import { flip } from "svelte/animate";
@@ -71,6 +73,7 @@
       filters.staffPick,
       ratedToParam(filters.rated),
       filters.likedByMe,
+      filters.following,
       filters.sortBy,
       filters.sortOrder,
       filters.keywords,
@@ -93,18 +96,19 @@
   let reqToken = 0;
   $effect(() => {
     rerollNonce;
-    // "liked by me" needs the session, so it waits for it and is dropped when signed out
-    if (filters.likedByMe && session.loading) return;
+    // "liked by me" and "following" need the session, so they wait for it and are dropped when signed out
+    if ((filters.likedByMe || filters.following) && session.loading) return;
     const liked = filters.likedByMe && session.isLoggedIn;
+    const following = filters.following && session.isLoggedIn;
     const request =
       filters.searchType === "random"
         ? fetchRandomCharts(fetch, LIMIT)
         : fetchChartsWindow(
             fetch,
-            filtersToApiParams({ ...filters, likedByMe: liked }),
+            filtersToApiParams({ ...filters, likedByMe: liked, following }),
             (current - 1) * LIMIT,
             LIMIT,
-            liked ? session.sessionKey : null,
+            liked || following ? session.sessionKey : null,
           );
     const mine = ++reqToken;
     loading = true;
@@ -114,6 +118,20 @@
       pageCount = Math.max(1, Math.ceil(r.total / LIMIT));
       loading = false;
     });
+  });
+
+  // a logged-out browser keeps the filters it settled on, never the typed text
+  $effect(() => {
+    if (filters.searchType === "random") return;
+    const params = filtersToApiParams(filters);
+    const search: HistorySearch = {};
+    if (typeof params.tag_query === "string") search.tag_query = params.tag_query;
+    if (typeof params.min_rating === "number") search.min_rating = params.min_rating;
+    if (typeof params.max_rating === "number") search.max_rating = params.max_rating;
+    if (typeof params.difficulty === "string") search.difficulty = params.difficulty;
+    if (typeof params.chart_tiers === "string") search.chart_tiers = params.chart_tiers;
+    const timer = setTimeout(() => searched(search), 2000);
+    return () => clearTimeout(timer);
   });
 
   function reroll() {

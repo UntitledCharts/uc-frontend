@@ -9,6 +9,8 @@
   import LeaderboardTable from "$lib/components/leaderboard-table.svelte";
   import CommentThread from "$lib/components/comment-thread.svelte";
   import CommentComposer from "$lib/components/comment-composer.svelte";
+  import CharterList from "$lib/components/charter-list.svelte";
+  import ChartNotifications from "$lib/components/chart-notifications.svelte";
   import Pager from "$lib/components/pager.svelte";
   import ChartPreview from "$lib/components/chart-preview.svelte";
   import Waveform from "$lib/components/waveform.svelte";
@@ -24,6 +26,7 @@
   import { levelStatusId, levelFooter } from "$lib/activity-id.js";
   import { page } from "$app/state";
   import { untrack } from "svelte";
+  import { Stopwatch, chartOpened, openedInSonolus } from "$lib/state/tracking.js";
   import { recallPage, rememberPage, recallValue, rememberValue } from "$lib/state/page-memory.js";
   import { cn } from "$lib/utils.js";
   import { ambientFrom, ambientStyle, tintPage, type Ambient } from "$lib/ambient.js";
@@ -31,6 +34,7 @@
     fetchChart,
     fetchLeaderboard,
     fetchComments,
+    fetchCommentPage,
     compact,
     relativeTime,
     chartDate,
@@ -49,6 +53,7 @@
     type LeaderboardType,
     type ScoreEntry,
     type Comment,
+    type ChartViewer,
   } from "$lib/data/index.js";
   import {
     RiArrowLeftLine,
@@ -88,28 +93,36 @@
     };
   });
   $effect(() => tintPage(ambient));
-  const isOwner = $derived(session.isLoggedIn && session.user?.handle === chart.author_handle);
   const isStaff = $derived(session.user?.role === "Admin" || session.user?.role === "Mod");
 
-  // the server renders without a session, so the browser asks whether the viewer owns or collaborates on it
-  let viewerOwns = $state<boolean | null>(null);
+  // the server renders without a session, so the browser asks how the viewer stands with the chart
+  let viewer = $state<ChartViewer | null>(null);
   $effect(() => {
     const key = session.sessionKey;
-    const me = session.user?.sonolus_id;
     const id = chart.id;
-    viewerOwns = null;
-    if (!key || !me) return;
-    if (me === chart.author || (data.viewerOwns !== null && data.viewerKey === key)) {
-      viewerOwns = me === chart.author || !!data.viewerOwns;
+    viewer = null;
+    if (!key || !session.user) return;
+    if (data.viewer && data.viewerKey === key) {
+      viewer = data.viewer;
       return;
     }
     fetchChart(fetch, id, key).then((details) => {
       if (key !== session.sessionKey || id !== chart.id) return;
-      viewerOwns = !details || details.viewer.is_owner || details.viewer.chart_permissions.length > 0;
+      viewer = details?.viewer ?? null;
     });
   });
-  const canReport = $derived(!!session.user && !session.user.banned && viewerOwns === false);
+  // owners and collaborators can't report the chart; anyone who may change something about it can edit
+  const member = $derived(!!viewer && (viewer.is_owner || viewer.chart_permissions.length > 0));
+  const canReport = $derived(!!session.user && !session.user.banned && !!viewer && !member);
   let reportOpen = $state(false);
+
+  $effect(() => {
+    const id = chart.id;
+    chartOpened(id);
+    const watch = new Stopwatch("dwell", id);
+    if (document.visibilityState === "visible") watch.start();
+    return () => watch.end();
+  });
 
   const sonolusLink = $derived(sonolusOpenUrl(`levels/UnCh-${chart.id}`));
   let copied = $state(false);
@@ -212,12 +225,30 @@
   });
 
   let commentCount = $derived(chart.comment_count);
+  let replyTo = $state<Comment | null>(null);
+  let highlight = $state<number | null>(null);
+  $effect.pre(() => {
+    void chart.id;
+    replyTo = null;
+    highlight = null;
+  });
 
   // newest first, so a new comment goes on top of the first page
   function commentPosted(comment: Comment) {
     commentCount += 1;
+    const answered = comment.reply_to?.id;
+    if (answered !== undefined) cm.data = cm.data.map((c) => (c.id === answered ? { ...c, reply_count: c.reply_count + 1 } : c));
     if (cPage === 1) cm.data = [comment, ...cm.data];
     else cPage = 1;
+  }
+
+  async function jumpTo(id: number) {
+    const chartId = chart.id;
+    const at = await fetchCommentPage(fetch, chartId, id, storedSessionKey());
+    if (at === null || chart.id !== chartId) return;
+    highlight = id;
+    if (cPage !== at + 1) cPage = at + 1;
+    else document.getElementById(`comment-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   function commentDeleted() {
@@ -331,6 +362,7 @@
             href={sonolusLink}
             target="_blank"
             rel="noopener noreferrer"
+            onclick={() => openedInSonolus(chart.id)}
             class="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold text-white! shadow-sm transition-opacity hover:opacity-90 sm:flex-none"
             style="background-color: #000020"
           >
@@ -357,7 +389,10 @@
               <span class="hidden sm:inline">{t("report.action")}</span>
             </button>
           {/if}
-          {#if isOwner}
+          {#if session.isLoggedIn}
+            <ChartNotifications chartId={chart.id} {member} />
+          {/if}
+          {#if member}
             <a
               href={`/dashboard/edit/UnCh-${chart.id}`}
               aria-label={t("generic.editChart")}
@@ -372,7 +407,7 @@
 
       <div class="mt-5 grid gap-3">
         <div class="bg-muted/40 flex items-center gap-3 rounded-2xl border px-3 py-2">
-          <Waveform id={chart.id} src={bgmProxyUrl(chart)} variant="compact" height={36} class="min-w-0 flex-1" />
+          <Waveform id={chart.id} chartId={chart.id} src={bgmProxyUrl(chart)} variant="compact" height={36} class="min-w-0 flex-1" />
           {#if songBpm}
             <span class="text-muted-foreground shrink-0 text-xs font-semibold tabular-nums">{t("generic.bpm", [songBpm])}</span>
           {/if}
@@ -416,6 +451,7 @@
       <div class="min-w-0 space-y-6">
         {#key chart.id}
           <ChartPreview
+            chartId={chart.id}
             chartUrl={chartFileProxyUrl(chart)!}
             audioUrl={bgmProxyUrl(chart) ?? ""}
             bgUrl={backgroundUrl(chart)}
@@ -427,6 +463,8 @@
 
       <section class="bg-card relative rounded-3xl border p-5 lg:min-h-0">
         <div class={cn("space-y-4", chartFileProxyUrl(chart) && "lg:absolute lg:inset-5 lg:overflow-y-auto lg:pr-1 lg:[scrollbar-width:thin]")}>
+          <CharterList owner={{ id: chart.author, handle: chart.author_handle, username: chart.author_username }} credited={chart.credited} />
+          <div class="bg-border h-px"></div>
           <h2 class="text-base font-semibold tracking-tight">{t("generic.description")}</h2>
           {#if chart.description}
             {#key chart.id}
@@ -540,7 +578,7 @@
         <span class="text-muted-foreground font-normal tabular-nums">{commentCount}</span>
       </h2>
 
-      <CommentComposer chartId={chart.id} onposted={commentPosted} />
+      <CommentComposer chartId={chart.id} bind:replyTo onposted={commentPosted} />
 
       {#if cmLoading}
         <div class="space-y-5">
@@ -562,7 +600,15 @@
           <p class="text-muted-foreground text-xs">{t("levelDetail.beFirstToComment")}</p>
         </div>
       {:else}
-        <CommentThread bind:comments={cm.data} chartId={chart.id} charterHandle={chart.author_handle} ondeleted={commentDeleted} />
+        <CommentThread
+          bind:comments={cm.data}
+          chartId={chart.id}
+          charterHandle={chart.author_handle}
+          {highlight}
+          ondeleted={commentDeleted}
+          onreply={(comment) => (replyTo = comment)}
+          onjump={jumpTo}
+        />
         <Pager count={cm.pageCount * PERPAGE} perPage={PERPAGE} bind:page={cPage} />
       {/if}
     </section>

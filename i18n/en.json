@@ -368,7 +368,8 @@
     "kindsLabel": "Notification types",
     "kinds": {
       "comments": "Comments / Replays",
-      "staff": "Staff Notifications"
+      "staff": "Staff Notifications",
+      "social": "Social"
     },
     "emptyFiltered": "No notifications found. Check your filters.",
     "delete": "Delete notification",
@@ -443,6 +444,56 @@
         "chart": "Staff reviewed your report on the chart \"{chart}\" and has taken action. Thanks for reporting it!",
         "comment": "Staff reviewed your report on a comment on \"{chart}\" and has taken action. Thanks for reporting it!",
         "replay": "Staff reviewed your report on a replay on \"{chart}\" and has taken action. Thanks for reporting it!"
+      },
+      "collaboration_accepted": {
+        "title": "Invite accepted",
+        "body": "{collaborator} accepted your invite to collaborate on \"{chart}\"."
+      },
+      "collaboration_permissions": {
+        "title": "Your permissions changed",
+        "body": "Your collaborator permissions on \"{chart}\" changed. You can now: {permissions}."
+      },
+      "collaboration_removed": {
+        "title": "Removed from a chart",
+        "body": "You are no longer a collaborator on \"{chart}\"."
+      },
+      "ownership_offer": {
+        "title": "Ownership offer",
+        "body": "{owner} offered you ownership of \"{chart}\".",
+        "expires": "This offer expires {1}."
+      },
+      "ownership_accepted": {
+        "title": "Ownership transferred",
+        "body": "{owner} accepted your offer and now owns \"{chart}\"."
+      },
+      "chart_comment": {
+        "title": "New comment",
+        "body": "{actors} commented on \"{chart}\".",
+        "bodyOneMore": "{actors} and 1 other commented on \"{chart}\".",
+        "bodyMore": "{actors} and {more} others commented on \"{chart}\".",
+        "latest": "Latest comment"
+      },
+      "comment_reply": {
+        "title": "New reply",
+        "body": "{actors} replied to your comment on \"{chart}\".",
+        "bodyOneMore": "{actors} and 1 other replied to your comment on \"{chart}\".",
+        "bodyMore": "{actors} and {more} others replied to your comment on \"{chart}\".",
+        "latest": "Latest reply"
+      },
+      "new_follower": {
+        "title": "New follower",
+        "body": "{actors} followed you.",
+        "bodyOneMore": "{actors} and 1 other followed you.",
+        "bodyMore": "{actors} and {more} others followed you."
+      },
+      "followed_published": {
+        "title": "New chart",
+        "body": "{owner} published a new chart: \"{chart}\"."
+      },
+      "followed_scheduled": {
+        "title": "Upcoming chart",
+        "body": "{owner} scheduled a new chart: \"{chart}\".",
+        "when": "It will be published {1}."
       }
     }
   },
@@ -513,7 +564,8 @@
   "home": {
     "viewAll": "View All",
     "trendingNow": "Trending now",
-    "newCharts": "New charts"
+    "newCharts": "New charts",
+    "following": "From accounts you follow"
   },
   "hero": {
     "featuredStaffPicks": "Featured staff picks",
@@ -729,9 +781,20 @@
     "welcomeBack": "Welcome back,",
     "yourCharts": "Your charts",
     "searchYourCharts": "Search your charts",
-    "yourChartsHint": "Charts you've uploaded.",
+    "yourChartsHint": "Charts you've uploaded as well as charts shared with you.",
     "noMatches": "No charts match your filters.",
-    "empty": "You haven't uploaded any charts yet."
+    "empty": "You haven't uploaded any charts yet.",
+    "ownership": "Ownership",
+    "ownershipAll": "All charts",
+    "ownershipMine": "My charts",
+    "ownershipShared": "Shared with me",
+    "emptyShared": "No charts are shared with you yet.",
+    "sharedBy": "Owned by {1}",
+    "sharedHint": "Shared with you",
+    "pendingTitle": "Invites and offers",
+    "pendingHint": "Current collaboration invites and ownership offers.",
+    "inviteFrom": "Invited by {1}",
+    "offerFrom": "{1} offered you ownership"
   },
   "uploadPolicy": {
     "title": "Upload Policy",
@@ -747,7 +810,7 @@
     "previewRequired": "Public charts need a music preview. We recommend 30 seconds with the last 2 seconds \"fading out\".",
     "fileSizeLimits": "File Size Limits",
     "supportedFileTypes": "Supported File Types",
-    "fileTypesNote": "<strong>Note:</strong> Extreme extended features can only be found in LevelData! You can open .usc in the editor to continue working.",
+    "fileTypesNote": "<strong>Note:</strong> Extreme extended features can only be found in .nsld! You can open .usc in the editor to continue working.",
     "openEditor": "Open Next Sekai Editor",
     "noInappropriate": "No slurs, racism, politics, heavily inappropriate things, advertising, etc.",
     "noAbuse": "Do not abuse our services for the sake of abusing them",
@@ -813,13 +876,42 @@
     "unlink": "Unlink",
     "linkedAt": "Linked {1}",
     "notLinked": "Not linked",
-    "notificationReports": "Reports",
-    "notificationReportsHint": "Choose what notifications you get about reports.",
     "notificationTemplates": {
       "report_sent": "When I make a report",
       "report_dismissed": "When my report is dismissed",
-      "report_resolved": "When my report is resolved"
-    }
+      "report_resolved": "When my report is resolved",
+      "chart_comment": "When someone comments on my charts",
+      "comment_reply": "When someone replies to my comments",
+      "new_follower": "When someone follows me",
+      "followed_published": "When someone I follow publishes a chart",
+      "followed_scheduled": "When someone I follow schedules a chart",
+      "collaboration_accepted": "When someone accepts my collaboration invite",
+      "collaboration_permissions": "When my collaborator permissions change",
+      "collaboration_removed": "When I'm removed from a chart"
+    },
+    "notificationGroups": {
+      "comments": {
+        "title": "Comments",
+        "hint": "Choose what notifications you get about comments (you can change this per-chart too in the chart page)."
+      },
+      "social": {
+        "title": "Followers",
+        "hint": "Choose what notifications you get about followers and accounts you follow."
+      },
+      "collaborations": {
+        "title": "Collaborations",
+        "hint": "Choose who can invite you and what notifications you get about charts you collaborate on."
+      },
+      "reports": {
+        "title": "Reports",
+        "hint": "Choose what notifications you get about reports."
+      }
+    },
+    "collaborationInvites": "Let others invite me to collaborate on their charts",
+    "blocked": "Blocked users",
+    "blockedHint": "Blocked users cannot follow you, comment on your charts or reply to your comments. Their charts won't show up when you browse (specific filters will still show them, such as liked charts) and their comments will be hidden (still viewable by clicking).",
+    "noBlocked": "You haven't blocked anyone.",
+    "unblocked": "Unblocked"
   },
   "browse": {
     "resetFilters": "Reset filters",
@@ -854,7 +946,8 @@
     "includeTag": "Include",
     "excludeTag": "Exclude",
     "addGroup": "Add group",
-    "removeGroup": "Remove group"
+    "removeGroup": "Remove group",
+    "following": "Following"
   },
   "replay": {
     "pageTitle": "Replay of {1}",
@@ -968,7 +1061,7 @@
     "formats": {
       "jacket": "PNG or JPEG",
       "background": "PNG",
-      "chart": "SUS, USC, LevelData or PJSK",
+      "chart": "SUS, USC, NSLD, NXSP or PJSK",
       "audio": "MP3",
       "preview": "MP3",
       "avatar": "PNG, JPEG or WebP",
@@ -1091,5 +1184,116 @@
       "configuration": "Configuration",
       "rom": "ROM"
     }
+  },
+  "social": {
+    "follow": "Follow",
+    "following": "Following",
+    "unfollow": "Unfollow",
+    "bellOn": "Turn off new chart notifications",
+    "bellOff": "Get notified about new charts",
+    "owner": "Owner",
+    "collaborator": "Collaborator",
+    "followerLabel": "follower",
+    "followersLabel": "followers",
+    "followingLabel": "following",
+    "followersTitle": "Followers ({1})",
+    "followingTitle": "Following ({1})",
+    "noFollowers": "No followers yet.",
+    "noFollowing": "Not following anyone yet.",
+    "accountOptions": "Account options",
+    "block": "Block",
+    "unblock": "Unblock",
+    "blockTitle": "Block {1}?",
+    "blockBody": "They won't be able to follow you, comment on your charts or reply to your comments. Their charts will stop showing up when you browse. Their comments will be hidden (still viewable by clicking). You'll stop following each other, and any collaboration invites or ownership offers between you will be cancelled.",
+    "blockedBanner": "You blocked this user.",
+    "blockedComment": "[BLOCKED COMMENT]",
+    "show": "Show",
+    "quoteDeleted": "Deleted comment",
+    "quoteBlocked": "[BLOCKED COMMENT]",
+    "replyingTo": "Replying to {1}",
+    "goToQuote": "Go to original comment",
+    "reply": "Reply",
+    "replies_singular": "{1} reply",
+    "replies_plural": "{1} replies",
+    "repliesTo": "Replies to {1}",
+    "showInComments": "Show in comments",
+    "noReplies": "No replies yet.",
+    "cancelReply": "Cancel reply",
+    "writeReply": "Write a reply...",
+    "chartNotificationsTitle": "Chart notifications",
+    "chartNotificationsHint": "Choose which notifications you get about this chart.",
+    "chartNotifications": {
+      "chart_comment": "New comments",
+      "comment_reply": "Replies to my comments",
+      "collaboration_accepted": "Accepted collaboration invites",
+      "collaboration_permissions": "Collaborator permission changes"
+    },
+    "permissions": {
+      "read": "View the chart",
+      "edit": {
+        "files": "Edit files",
+        "metadata": "Edit details"
+      },
+      "visibility": "Change visibility",
+      "credit": "Be credited",
+      "manage": "Manage collaborators"
+    },
+    "accept": "Accept",
+    "decline": "Decline",
+    "answered": {
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "gone": "This has expired or was already answered."
+    },
+    "collaboratorsTitle": "Collaborators",
+    "collaboratorsHint": "Invite people to collaborate.",
+    "noCollaborators": "No collaborators yet.",
+    "pendingInvites": "Pending invites",
+    "inviteExpires": "Expires {1}",
+    "cancelInvite": "Cancel invite",
+    "cancelInviteTitle": "Cancel the invite to {1}?",
+    "inviteTitle": "Invite a collaborator",
+    "inviteHandle": "Handle",
+    "sendInvite": "Send invite",
+    "editPermissions": "Change permissions",
+    "permissionsFor": "Permissions for {1}",
+    "removeCollaborator": "Remove",
+    "removeTitle": "Remove {1} from this chart?",
+    "leave": "Leave chart",
+    "leaveTitle": "Leave this chart",
+    "leaveHint": "You will not be able to join back unless someone invites you again.",
+    "leaveConfirmTitle": "Leave \"{1}\"?",
+    "transferTitle": "Transfer ownership",
+    "transferHint": "Offer this chart to one of its collaborators.",
+    "transferPick": "Pick a collaborator",
+    "transferSend": "Offer ownership",
+    "transferConfirmTitle": "Offer ownership to {1}?",
+    "transferPending": "Waiting for {1} to accept.",
+    "offerExpires": "Expires {1}",
+    "cancelTransfer": "Cancel offer",
+    "transferNoCollaborators": "Invite a collaborator first to transfer ownership.",
+    "errors": {
+      "accountNotFound": "That account doesn't exist.",
+      "followBlocked": "You can't follow this user.",
+      "commentBlocked": "You can't comment on this user's charts or reply to their comments because they blocked you.",
+      "commentGone": "That comment no longer exists.",
+      "accountBanned": "This account is banned and cannot be invited.",
+      "alreadyMember": "This user is already a collaborator.",
+      "cannotGrant": "You can't give permissions you don't have.",
+      "cannotManageManager": "Only the owner can change or remove collaborators that manage other collaborators.",
+      "inviteGone": "This invite has expired or was already answered.",
+      "invitesDisabled": "This user has collaboration invites off.",
+      "collaboratorLimit": "You can only have {1} collaborators.",
+      "notMember": "This user isn't a collaborator on this chart.",
+      "isOwner": "This user is already the owner.",
+      "transferBlocked": "You can't transfer this chart to that user.",
+      "notCollaborator": "Only collaborators can be offered ownership.",
+      "notOwner": "Only the owner can do this.",
+      "offerGone": "This offer has expired or was already answered.",
+      "followLimit": "You can follow up to {1} accounts.",
+      "blockLimit": "You can block up to {1} accounts.",
+      "notFollowing": "You're not following this user."
+    },
+    "noEditPermission": "You don't have permission to edit this chart."
   }
 }

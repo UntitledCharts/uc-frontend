@@ -8,5 +8,5 @@
 <span
   aria-hidden="true"
   class={cn("inline-block size-4 shrink-0 bg-current", className)}
-  style="mask: url(/sonolus.png) center / contain no-repeat; -webkit-mask: url(/sonolus.png) center / contain no-repeat"
+  style="mask: url(/logosonolus.png) center / contain no-repeat; -webkit-mask: url(/logosonolus.png) center / contain no-repeat"
 ></span>

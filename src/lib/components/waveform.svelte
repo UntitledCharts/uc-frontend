@@ -8,10 +8,13 @@
   import { cn } from "$lib/utils.js";
   import { RiPlayFill, RiPauseFill } from "$lib/icons.js";
   import { claimPlayback, releasePlayback } from "$lib/state/now-playing.js";
+  import { Stopwatch } from "$lib/state/tracking.js";
   import type { WaveSurferOptions } from "wavesurfer.js";
 
+  // chartId is set when the sound is a chart's, listening to it counts as a preview of that chart
   let {
     id,
+    chartId,
     src = null,
     variant = "full",
     height,
@@ -19,6 +22,7 @@
     class: className,
   }: {
     id: string;
+    chartId?: string;
     src?: string | null;
     variant?: "full" | "compact";
     height?: number;
@@ -37,6 +41,7 @@
   type WS = import("wavesurfer.js").default;
   let ws: WS | null = null;
   let token = 0;
+  let listening: Stopwatch | null = null;
 
   function cssVar(el: Element, name: string) {
     return getComputedStyle(el).getPropertyValue(name).trim();
@@ -53,6 +58,8 @@
     const { default: WaveSurfer } = await import("wavesurfer.js");
     if (mine !== token || !el.isConnected) return;
 
+    // the old player goes without a pause event
+    listening?.stop();
     ws?.destroy();
     ready = false;
     playing = false;
@@ -95,9 +102,22 @@
     ws.on("play", () => {
       playing = true;
       claimPlayback(api);
+      if (chartId) {
+        if (listening?.chartId !== chartId) {
+          listening?.end();
+          listening = new Stopwatch("preview", chartId);
+        }
+        listening.start();
+      }
     });
-    ws.on("pause", () => (playing = false));
-    ws.on("finish", () => (playing = false));
+    ws.on("pause", () => {
+      playing = false;
+      listening?.stop();
+    });
+    ws.on("finish", () => {
+      playing = false;
+      listening?.stop();
+    });
   }
 
   function toggle() {
@@ -140,6 +160,7 @@
       ws?.destroy();
       ws = null;
       releasePlayback(api);
+      listening?.end();
     };
   });
 </script>

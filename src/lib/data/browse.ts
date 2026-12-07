@@ -83,6 +83,8 @@ export type Filters = ChartFilterFields & {
   // advanced search only, the staff picks chip covers the other search types
   rated: RatedFilter;
   likedByMe: boolean;
+  // only charts by or crediting accounts the viewer follows
+  following: boolean;
   keywords: string;
   authorHandle: string;
 };
@@ -93,6 +95,7 @@ export const defaultFilters = (): Filters => ({
   staffPick: false,
   rated: ratedFromParam(null),
   likedByMe: false,
+  following: false,
   sortBy: "published_at",
   sortOrder: "desc",
   keywords: "",
@@ -135,6 +138,7 @@ export function filtersToApiParams(f: Filters): ChartParams {
     if (tiers !== undefined) params.chart_tiers = tiers;
   } else if (f.staffPick) params.chart_tiers = STAFF_PICK_TIERS;
   if (f.likedByMe) params.liked_by = true;
+  if (f.following) params.following = true;
   if (f.authorHandle.trim()) params.owner_handle = f.authorHandle.trim();
 
   if (f.searchType === "newest" || f.searchType === "quick") {
@@ -183,6 +187,7 @@ export function filtersFromQuery(p: URLSearchParams): Filters {
   const f = defaultFilters();
   fieldsFromQuery(p, f);
   if (p.get("liked") === "1") f.likedByMe = true;
+  if (p.get("following") === "1") f.following = true;
   const type = p.get("type");
   if (type === "newest" || type === "quick" || type === "advanced" || type === "random") {
     f.searchType = type;
@@ -207,6 +212,7 @@ export function filtersToQuery(f: Filters): URLSearchParams {
   if (f.searchType !== DEFAULT.searchType) q.set("type", f.searchType);
   if (f.keywords.trim()) q.set("q", f.keywords.trim());
   if (f.likedByMe) q.set("liked", "1");
+  if (f.following) q.set("following", "1");
   if (f.authorHandle.trim()) q.set("sonolus_handle_is", f.authorHandle.trim());
   if (f.searchType === "advanced") {
     fieldsToQuery({ ...f, staffPick: false }, q, true);
@@ -225,6 +231,7 @@ export function isDefault(f: Filters): boolean {
     !f.staffPick &&
     allRated(f.rated) &&
     !f.likedByMe &&
+    !f.following &&
     f.sortBy === DEFAULT.sortBy &&
     f.sortOrder === "desc" &&
     f.keywords.trim() === "" &&

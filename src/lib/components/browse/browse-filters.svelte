@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tagPicked } from "$lib/state/tracking.js";
   import { t } from "$lib/i18n.svelte.js";
   import Select from "$lib/components/select.svelte";
   import TagFilter from "$lib/components/tag-filter.svelte";
@@ -11,7 +12,7 @@
     ratedOptions,
     type Filters,
   } from "$lib/data/index.js";
-  import { RiStarFill, RiEqualizerLine, RiHeart3Fill } from "$lib/icons.js";
+  import { RiStarFill, RiEqualizerLine, RiHeart3Fill, RiUserFollowLine } from "$lib/icons.js";
   import { session } from "$lib/state/session.svelte";
 
   let { filters = $bindable() }: { filters: Filters } = $props();
@@ -86,6 +87,19 @@
       >
         <RiHeart3Fill class="size-3" /> {t("browse.likedByMe")}
       </button>
+      <button
+        type="button"
+        onclick={() => (filters.following = !filters.following)}
+        aria-pressed={filters.following}
+        class={cn(
+          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors",
+          filters.following
+            ? "border-primary/40 bg-primary/10 text-primary"
+            : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/30",
+        )}
+      >
+        <RiUserFollowLine class="size-3" /> {t("browse.following")}
+      </button>
     {/if}
   </div>
 
@@ -131,7 +145,7 @@
         <Select bind:value={filters.difficulty} options={difficulties} ariaLabel={t("generic.difficulty")} class="w-full" />
       </div>
       <div class="sm:col-span-2 lg:col-span-3">
-        <TagFilter bind:filter={filters.tagFilter} />
+        <TagFilter bind:filter={filters.tagFilter} oninclude={tagPicked} />
       </div>
     </div>
   {/if}
