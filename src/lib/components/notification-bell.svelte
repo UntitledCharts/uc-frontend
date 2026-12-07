@@ -6,7 +6,6 @@
   import {
     fetchNotifications,
     fullDate,
-    levelPath,
     markNotificationsRead,
     relativeTime,
     renderNotification,
@@ -71,9 +70,9 @@
   <div class="flex items-start gap-2.5 px-3 py-2.5">
     <span class={cn("mt-2 size-2 shrink-0 rounded-full", item.is_read ? "bg-transparent" : "bg-primary")} aria-hidden="true"></span>
     <div class="min-w-0 flex-1">
-      <p class="text-sm leading-snug wrap-break-word"><RichTextView parts={shown.title} /></p>
+      <p class="text-sm leading-snug wrap-break-word"><RichTextView parts={shown.title} links={false} /></p>
       {#if shown.body}
-        <p class="text-muted-foreground mt-0.5 line-clamp-2 text-xs wrap-break-word"><RichTextView parts={shown.body} /></p>
+        <p class="text-muted-foreground mt-0.5 line-clamp-2 text-xs wrap-break-word"><RichTextView parts={shown.body} links={false} /></p>
       {/if}
       <p class="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px]">
         <SeverityLabel severity={item.severity} />
@@ -117,9 +116,9 @@
       <div class="divide-border max-h-96 divide-y overflow-y-auto overscroll-contain">
         {#each items as item (item.id)}
           {@const shown = renderNotification(item)}
-          {#if shown.chartId}
+          {#if shown.href}
             <a
-              href={levelPath(shown.chartId)}
+              href={shown.href}
               onclick={() => (open = false)}
               class={cn("hover:bg-muted/60 block transition-colors", !item.is_read && "bg-primary/5")}
             >

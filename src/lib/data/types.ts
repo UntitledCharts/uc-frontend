@@ -119,6 +119,8 @@ export type Account = {
   // a ban can schedule the account and its content for deletion
   pending_deletion: boolean;
   created_at: string | null;
+  followers: number;
+  following: number;
 };
 
 // full URLs of the chart's files, as the API sends them; null when the chart has none
@@ -150,6 +152,11 @@ export type Chart = {
   rating: number;
   author: string;
   author_handle: number;
+  author_username: string;
+  // collaborators the chart credits, in the order they joined
+  credited: AccountSummary[];
+  // what the viewer may do as owner or collaborator, null without a session
+  chart_permissions: string[] | null;
   chart_design: string;
   title: string;
   artists: string;
@@ -221,6 +228,43 @@ export type ChartDetails = Chart & { viewer: ChartViewer; notice: string | null 
 
 export type AccountSummary = { id: string; handle: number; username: string };
 
+// read comes with every other one, manage lets a collaborator invite and remove others
+export const CHART_PERMISSIONS = ["read", "edit.files", "edit.metadata", "visibility", "credit", "manage"] as const;
+export type ChartPermission = (typeof CHART_PERMISSIONS)[number];
+// any of these opens the edit page, which shows only the parts each one allows
+const EDITING: readonly string[] = ["edit.files", "edit.metadata", "visibility", "manage"];
+export const canEditChart = (permissions: readonly string[]): boolean => permissions.some((p) => EDITING.includes(p));
+
+export type Collaborator = { account: AccountSummary; permissions: ChartPermission[]; added_at: string };
+
+export type CollaboratorInvite = {
+  id: string;
+  chart_id: string;
+  chart_title: string;
+  account_id: string;
+  permissions: ChartPermission[];
+  // null once the inviter's account is gone
+  inviter: AccountSummary | null;
+  jacket: string;
+  created_at: string;
+  expires_at: string;
+};
+
+export type OwnershipOffer = {
+  chart_id: string;
+  chart_title: string;
+  jacket: string;
+  owner: AccountSummary;
+  account_id: string;
+  created_at: string;
+  expires_at: string;
+};
+
+// notify is the bell for new charts, only shown on the viewer's own lists
+export type FollowEntry = { account: Account; created_at: string; notify: boolean | null };
+
+export type ProfileViewer = { following: boolean; notify: boolean; blocked: boolean };
+
 // what a revision changed since the one before, empty for the upload
 export const REVISION_CHANGES = [
   "rating",
@@ -267,6 +311,15 @@ export type ChartRevision = {
   requested_by_admin_key: boolean;
 };
 
+// what a reply shows of the comment it answers; content is null once that one is deleted or blocked
+export type CommentQuote = {
+  id: number;
+  author: AccountSummary | null;
+  content: string | null;
+  deleted: boolean;
+  blocked: boolean;
+};
+
 export type Comment = {
   id: number;
   chart_id: string;
@@ -275,6 +328,10 @@ export type Comment = {
   deleted_at: string | null;
   is_own: boolean;
   account: Account;
+  // written by someone the viewer blocked, shown folded until asked for
+  blocked: boolean;
+  reply_to: CommentQuote | null;
+  reply_count: number;
 };
 
 export type AccountComment = { comment: Comment; chart: Chart | null };
@@ -344,7 +401,7 @@ export type Provider = (typeof PROVIDERS)[number];
 export const PROVIDER_NAMES: Record<Provider, string> = { discord: "Discord", google: "Google" };
 export type ConnectionInfo = { provider: Provider; display_name: string | null; linked_at: string };
 
-// notifications maps a template key to whether it's sent, only for templates people may turn off (none yet)
+// notifications maps a template key to whether it's sent, only for templates people may turn off
 export type AccountSettings = { collaboration_invites: boolean; notifications: Record<string, boolean> };
 
 // actor is null for the admin key or a deleted account

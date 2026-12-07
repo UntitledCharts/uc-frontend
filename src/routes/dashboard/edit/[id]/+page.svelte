@@ -12,6 +12,7 @@
   import { session } from "$lib/state/session.svelte";
   import {
     editChart,
+    canEditChart,
     coverUrl,
     bgmProxyUrl,
     previewProxyUrl,
@@ -19,17 +20,42 @@
     chartFieldChanges,
     blankField,
     ratingProblem,
+    removeCollaborator,
+    socialFailure,
+    type Collaborator,
     type EditData,
   } from "$lib/data/index.js";
   import Modal from "$lib/components/modal.svelte";
   import DeleteChartDialog from "$lib/components/delete-chart-dialog.svelte";
   import VisibilityDialog from "$lib/components/visibility-dialog.svelte";
-  import { RiArrowLeftLine, RiEditLine, RiDeleteBinLine, RiEyeLine } from "$lib/icons.js";
+  import ConfirmDialog from "$lib/components/confirm-dialog.svelte";
+  import CollaboratorsPanel from "$lib/components/collaborators-panel.svelte";
+  import TransferOwnership from "$lib/components/transfer-ownership.svelte";
+  import { RiArrowLeftLine, RiEditLine, RiDeleteBinLine, RiEyeLine, RiLogoutCircleRLine } from "$lib/icons.js";
 
   let { data } = $props();
 
   // svelte-ignore state_referenced_locally
   const chart = data.chart;
+
+  // the owner holds every permission; a collaborator sees only the parts theirs allow
+  const isOwner = chart.viewer.is_owner;
+  const may = (permission: string) => isOwner || chart.viewer.chart_permissions.includes(permission);
+  const editsDetails = may("edit.metadata");
+  const editsFiles = may("edit.files");
+  const editsAnything = isOwner || canEditChart(chart.viewer.chart_permissions);
+  let collaborators = $state<Collaborator[]>([]);
+
+  let leaveOpen = $state(false);
+  async function leave(): Promise<string | null> {
+    const key = session.sessionKey;
+    const me = session.user?.sonolus_id;
+    if (!key || !me) return null;
+    const res = await removeCollaborator(key, chart.id, me);
+    if (!res.ok) return socialFailure(res);
+    await goto("/dashboard");
+    return null;
+  }
 
   // Cancel returns to wherever the editor was opened from; a direct visit falls back to the dashboard
   let cancelHref = $state("/dashboard");
@@ -147,7 +173,7 @@
 
   <header class="space-y-1">
     <h1 class="font-heading text-2xl font-bold tracking-tight">{t("generic.editChart")}</h1>
-    <p class="text-muted-foreground text-sm">{t("files.editIntro")}</p>
+    <p class="text-muted-foreground text-sm">{editsAnything ? t("files.editIntro") : t("social.noEditPermission")}</p>
   </header>
 
 
@@ -163,108 +189,142 @@
     </div>
   {/if}
 
-  <form onsubmit={submit} class="space-y-6">
-    <fieldset class="bg-card clear-both rounded-2xl border p-5">
-      <legend class="float-left mb-4 w-full text-base font-semibold">{t("generic.chartDetails")}</legend>
-      <ChartFields
-        bind:values={fields}
-        {limits}
-        {decimalRating}
-        difficultyRequired={keepsDifficulty}
-        descriptionRequired={!!chart.description}
-      />
-    </fieldset>
+  {#if editsDetails || editsFiles}
+    <form onsubmit={submit} class="space-y-6">
+      {#if editsDetails}
+        <fieldset class="bg-card clear-both rounded-2xl border p-5">
+          <legend class="float-left mb-4 w-full text-base font-semibold">{t("generic.chartDetails")}</legend>
+          <ChartFields
+            bind:values={fields}
+            {limits}
+            {decimalRating}
+            difficultyRequired={keepsDifficulty}
+            descriptionRequired={!!chart.description}
+          />
+        </fieldset>
+      {/if}
 
-    <fieldset class="bg-card clear-both rounded-2xl border p-5">
-      <legend class="float-left mb-4 w-full text-base font-semibold">{t("generic.files")}</legend>
-      <div class="clear-both grid gap-4 sm:grid-cols-2">
-        <FileSlot
-          kind="chart"
-          label={t("generic.chartFile")}
-          limit={limits.files.chart}
-          bind:file={chartFile}
-          stored={{ src: null, label: t("edit.currentChartFile") }}
-          class="sm:col-span-2"
-        />
-        <FileSlot
-          kind="jacket"
-          label={t("generic.jacket")}
-          limit={limits.files.jacket}
-          bind:file={jacketFile}
-          stored={{ src: coverUrl(chart), label: t("edit.currentJacket") }}
-        />
-        <FileSlot
-          kind="background"
-          label={t("generic.backgroundImage")}
-          limit={limits.files.background}
-          bind:file={backgroundFile}
-          stored={chart.files.background ? { src: chart.files.background, label: t("edit.currentBackground") } : null}
-          emptyLabel={t("edit.noBackgroundSet")}
-          optional
-          removed={removeBackground}
-          onremovestored={() => (confirmOpen = true)}
-          onundoremove={() => (removeBackground = false)}
-          onpick={() => (removeBackground = false)}
-        />
-        <FileSlot
-          kind="audio"
-          label={t("generic.musicFile")}
-          limit={limits.files.audio}
-          minSeconds={limits.min_music_seconds}
-          bind:file={audioFile}
-          stored={{ src: bgmProxyUrl(chart), label: t("edit.currentMusicFile") }}
-        />
-        <FileSlot
-          kind="preview"
-          label={t("generic.musicPreview")}
-          limit={limits.files.preview}
-          bind:file={previewFile}
-          stored={chart.files.preview ? { src: previewProxyUrl(chart), label: t("edit.currentMusicPreview") } : null}
-          emptyLabel={t("edit.noPreviewSet")}
-        />
+      {#if editsFiles}
+        <fieldset class="bg-card clear-both rounded-2xl border p-5">
+          <legend class="float-left mb-4 w-full text-base font-semibold">{t("generic.files")}</legend>
+          <div class="clear-both grid gap-4 sm:grid-cols-2">
+            <FileSlot
+              kind="chart"
+              label={t("generic.chartFile")}
+              limit={limits.files.chart}
+              bind:file={chartFile}
+              stored={{ src: null, label: t("edit.currentChartFile") }}
+              class="sm:col-span-2"
+            />
+            <FileSlot
+              kind="jacket"
+              label={t("generic.jacket")}
+              limit={limits.files.jacket}
+              bind:file={jacketFile}
+              stored={{ src: coverUrl(chart), label: t("edit.currentJacket") }}
+            />
+            <FileSlot
+              kind="background"
+              label={t("generic.backgroundImage")}
+              limit={limits.files.background}
+              bind:file={backgroundFile}
+              stored={chart.files.background ? { src: chart.files.background, label: t("edit.currentBackground") } : null}
+              emptyLabel={t("edit.noBackgroundSet")}
+              optional
+              removed={removeBackground}
+              onremovestored={() => (confirmOpen = true)}
+              onundoremove={() => (removeBackground = false)}
+              onpick={() => (removeBackground = false)}
+            />
+            <FileSlot
+              kind="audio"
+              label={t("generic.musicFile")}
+              limit={limits.files.audio}
+              minSeconds={limits.min_music_seconds}
+              bind:file={audioFile}
+              stored={{ src: bgmProxyUrl(chart), label: t("edit.currentMusicFile") }}
+            />
+            <FileSlot
+              kind="preview"
+              label={t("generic.musicPreview")}
+              limit={limits.files.preview}
+              bind:file={previewFile}
+              stored={chart.files.preview ? { src: previewProxyUrl(chart), label: t("edit.currentMusicPreview") } : null}
+              emptyLabel={t("edit.noPreviewSet")}
+            />
+          </div>
+        </fieldset>
+      {/if}
+
+      <div class="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
+        <Button href={cancelHref} variant="outline" type="button" class="rounded-full">
+          {t("generic.cancel")}
+        </Button>
+        <Button type="submit" disabled={submitting} class="rounded-full">
+          <RiEditLine class="size-4" />
+          {submitting ? t("generic.saving") : t("generic.saveChanges")}
+        </Button>
       </div>
-    </fieldset>
+    </form>
+  {/if}
 
-    <div class="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
-      <Button href={cancelHref} variant="outline" type="button" class="rounded-full">
-        {t("generic.cancel")}
+  {#if may("visibility")}
+    <section class="bg-card flex flex-col gap-3 rounded-2xl border p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div class="space-y-0.5">
+        <h2 class="text-base font-semibold">{t("generic.visibility")}</h2>
+        <p class="text-sm font-medium">
+          {releaseLabel ? `${visibilityLabel} · ${t("dashboard.scheduledFor", [releaseLabel])}` : visibilityLabel}
+        </p>
+        <p class="text-muted-foreground text-xs">{t(`visibility.hint${live.status}`)}</p>
+      </div>
+      <Button type="button" variant="outline" onclick={() => (visibilityOpen = true)} class="shrink-0 rounded-full">
+        <RiEyeLine class="size-4" />
+        {t("edit.editVisibility")}
       </Button>
-      <Button type="submit" disabled={submitting} class="rounded-full">
-        <RiEditLine class="size-4" />
-        {submitting ? t("generic.saving") : t("generic.saveChanges")}
+    </section>
+  {/if}
+
+  {#if may("manage")}
+    <CollaboratorsPanel chartId={chart.id} {isOwner} permissions={chart.viewer.chart_permissions} bind:collaborators />
+  {/if}
+
+  {#if isOwner}
+    <TransferOwnership chartId={chart.id} {collaborators} />
+
+    <section class="flex flex-col gap-3 rounded-2xl border border-rose-500/30 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div class="space-y-0.5">
+        <h2 class="text-base font-semibold">{t("generic.deleteChart")}</h2>
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        onclick={() => (deleteChartOpen = true)}
+        class="shrink-0 rounded-full border-rose-500/50 text-rose-500 hover:bg-rose-500/10"
+      >
+        <RiDeleteBinLine class="size-4" />
+        {t("generic.deleteChart")}
       </Button>
-    </div>
-  </form>
-
-  <section class="bg-card flex flex-col gap-3 rounded-2xl border p-5 sm:flex-row sm:items-center sm:justify-between">
-    <div class="space-y-0.5">
-      <h2 class="text-base font-semibold">{t("generic.visibility")}</h2>
-      <p class="text-sm font-medium">
-        {releaseLabel ? `${visibilityLabel} · ${t("dashboard.scheduledFor", [releaseLabel])}` : visibilityLabel}
-      </p>
-      <p class="text-muted-foreground text-xs">{t(`visibility.hint${live.status}`)}</p>
-    </div>
-    <Button type="button" variant="outline" onclick={() => (visibilityOpen = true)} class="shrink-0 rounded-full">
-      <RiEyeLine class="size-4" />
-      {t("edit.editVisibility")}
-    </Button>
-  </section>
-
-  <section class="flex flex-col gap-3 rounded-2xl border border-rose-500/30 p-5 sm:flex-row sm:items-center sm:justify-between">
-    <div class="space-y-0.5">
-      <h2 class="text-base font-semibold">{t("generic.deleteChart")}</h2>
-    </div>
-    <Button
-      type="button"
-      variant="outline"
-      onclick={() => (deleteChartOpen = true)}
-      class="shrink-0 rounded-full border-rose-500/50 text-rose-500 hover:bg-rose-500/10"
-    >
-      <RiDeleteBinLine class="size-4" />
-      {t("generic.deleteChart")}
-    </Button>
-  </section>
+    </section>
+  {:else}
+    <section class="flex flex-col gap-3 rounded-2xl border border-rose-500/30 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div class="space-y-0.5">
+        <h2 class="text-base font-semibold">{t("social.leaveTitle")}</h2>
+        <p class="text-muted-foreground text-sm">{t("social.leaveHint")}</p>
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        onclick={() => (leaveOpen = true)}
+        class="shrink-0 rounded-full border-rose-500/50 text-rose-500 hover:bg-rose-500/10"
+      >
+        <RiLogoutCircleRLine class="size-4" />
+        {t("social.leave")}
+      </Button>
+    </section>
+  {/if}
 </main>
+
+<ConfirmDialog bind:open={leaveOpen} title={t("social.leaveConfirmTitle", [chart.title])} confirmLabel={t("social.leave")} danger onconfirm={leave} />
 
 <DeleteChartDialog bind:open={deleteChartOpen} {chart} ondeleted={() => goto("/dashboard")} />
 

@@ -19,7 +19,13 @@
   } from "$lib/data/index.js";
   import { RiAddLine, RiCheckLine, RiCloseLine, RiForbidLine } from "$lib/icons.js";
 
-  let { filter = $bindable() }: { filter: TagFilter } = $props();
+  // oninclude hears each tag that becomes required
+  let { filter = $bindable(), oninclude }: { filter: TagFilter; oninclude?: (tag: string) => void } = $props();
+
+  function cycle(tag: string) {
+    cycleChip(filter, tag);
+    if (chipState(filter, tag) === "include") oninclude?.(tag);
+  }
 
   const modes: { value: TagFilter["mode"]; label: string }[] = [
     { value: "simple", get label() { return t("generic.simple"); } },
@@ -100,7 +106,15 @@
       {#if isGroup(item)}{@render group(item, level + 1, () => node.items.splice(i, 1))}{/if}
     {/each}
     <div class="flex flex-wrap gap-1.5">
-      <TagMenu options={unused(node)} disabled={full} onpick={(tag) => node.items.push({ tag, exclude: false })} class={idle}>
+      <TagMenu
+        options={unused(node)}
+        disabled={full}
+        onpick={(tag) => {
+          node.items.push({ tag, exclude: false });
+          oninclude?.(tag);
+        }}
+        class={idle}
+      >
         <RiCheckLine class="size-3.5" />
         {t("browse.includeTag")}
       </TagMenu>
@@ -142,7 +156,7 @@
         {@const label = tagLabel(info.tag)}
         <button
           type="button"
-          onclick={() => cycleChip(filter, info.tag)}
+          onclick={() => cycle(info.tag)}
           title={tagDescription(info.tag)}
           aria-label={state === "include" ? t("browse.tagRequired", [label]) : state === "exclude" ? t("browse.tagExcluded", [label]) : label}
           class={cn(chip, state === "include" ? included : state === "exclude" ? excluded : idle)}

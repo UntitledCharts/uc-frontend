@@ -25,7 +25,6 @@ from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.cu2quPen import Cu2QuPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont, newTable
-from fontTools.ttLib.woff2 import compress
 from fontTools.varLib import instancer
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -56,6 +55,8 @@ DIGITS = (0x0030, 0x0039)
 LATIN = [(0x0020, 0x002F), (0x003A, 0x007E), *CUT[1:]]
 CJK_ZONE = 0x2E80
 CJK_GAP = 256
+# no face maps it, so browsers end cut-off text with three periods instead of the font's ellipsis
+ELLIPSIS = 0x2026
 
 
 @dataclass(frozen=True)
@@ -188,6 +189,20 @@ def instance(vf: Path, wght: int, dst: Path) -> Path:
     return dst
 
 
+def write_full(src: Path, dst: Path) -> None:
+    """Write a whole face as woff2, without its ellipsis.
+
+    Args:
+        src: Source face.
+        dst: Output woff2.
+    """
+    font = TTFont(src, recalcBBoxes=False, recalcTimestamp=False)
+    for table in font["cmap"].tables:
+        table.cmap.pop(ELLIPSIS, None)
+    font.flavor = "woff2"
+    font.save(str(dst), reorderTables=False)
+
+
 def in_cut(cp: int) -> bool:
     """Check whether a code point belongs to the latin cut.
 
@@ -312,7 +327,11 @@ def build_cut(otf: Path, dst: Path) -> None:
     """
     font = TTFont(otf)
     sub = subsetter()
-    sub.populate(unicodes=[cp for cp in font.getBestCmap() or {} if in_cut(cp)])
+    sub.populate(
+        unicodes=[
+            cp for cp in font.getBestCmap() or {} if in_cut(cp) and cp != ELLIPSIS
+        ]
+    )
     sub.subset(font)
     if "CFF " in font:
         to_truetype(font)
@@ -365,7 +384,7 @@ def build_face(otf: Path, full: Path, cut: Path, digits: Path) -> str:
     Returns:
         str: The full face's unicode-range.
     """
-    compress(str(otf), str(full))
+    write_full(otf, full)
     build_cut(otf, cut)
     check(full, cut)
     build_digits(cut, digits)
@@ -546,7 +565,7 @@ def main() -> None:
             )
     thai = extract(fetch(THAI, src), THAI_MEMBER, src)
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
-        thai_job = pool.submit(compress, str(thai), str(OUT / THAI_FILE))
+        thai_job = pool.submit(write_full, thai, OUT / THAI_FILE)
         futures = {job[1].name: pool.submit(build_face, *job) for job in jobs}
         full_range = {name: future.result() for name, future in futures.items()}
         thai_job.result()

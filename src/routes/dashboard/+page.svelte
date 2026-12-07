@@ -10,6 +10,8 @@
   import Select from "$lib/components/select.svelte";
   import { cn } from "$lib/utils.js";
   import DashboardFilters from "$lib/components/dashboard-filters.svelte";
+  import PendingInvites from "$lib/components/pending-invites.svelte";
+  import { PendingAnswers } from "$lib/state/pending-answers.svelte.js";
   import { session } from "$lib/state/session.svelte";
   import { page } from "$app/state";
   import { replaceState } from "$app/navigation";
@@ -27,7 +29,7 @@
     type ChartFilterFields,
     type ChartParams,
   } from "$lib/data/index.js";
-  import { RiUpload2Line, RiSearchLine, RiSortAsc, RiSortDesc, RiEqualizerLine, RiArrowDownSLine } from "$lib/icons.js";
+  import { RiUpload2Line, RiSearchLine, RiSortAsc, RiSortDesc, RiEqualizerLine, RiArrowDownSLine, RiUserSharedLine } from "$lib/icons.js";
   import { prefs } from "$lib/state/preferences.svelte.js";
   import Pager from "$lib/components/pager.svelte";
   import { recallValue, rememberValue } from "$lib/state/page-memory.js";
@@ -37,6 +39,14 @@
   const STATUSES = ["ALL", "PUBLIC", "UNLISTED", "PRIVATE"] as const;
   type Status = (typeof STATUSES)[number];
   const isStatus = (value: string | null): value is Status => (STATUSES as readonly (string | null)[]).includes(value);
+  // others are the charts shared with the viewer
+  const OWNERSHIPS = ["all", "mine", "others"] as const;
+  type Ownership = (typeof OWNERSHIPS)[number];
+  const ownershipOptions: { value: Ownership; label: string }[] = [
+    { value: "all", get label() { return t("dashboard.ownershipAll"); } },
+    { value: "mine", get label() { return t("dashboard.ownershipMine"); } },
+    { value: "others", get label() { return t("dashboard.ownershipShared"); } },
+  ];
   const statusOptions: { value: Status; label: string }[] = [
     { value: "ALL", get label() { return t("generic.all"); } },
     { value: "PUBLIC", get label() { return t("generic.public"); } },
@@ -45,7 +55,7 @@
   ];
 
   // the filters live in the URL; sort and status the URL leaves out come back from earlier in the session
-  function fromUrl(p: URLSearchParams): { fields: ChartFilterFields; status: Status; search: string } {
+  function fromUrl(p: URLSearchParams): { fields: ChartFilterFields; status: Status; ownership: Ownership; search: string } {
     const fields: ChartFilterFields = {
       staffPick: false,
       sortBy: recallValue("dashboard:sortBy", sortByOptions.map((o) => o.value), "created_at"),
@@ -63,6 +73,7 @@
     return {
       fields,
       status: isStatus(status) ? status : recallValue("dashboard:status", STATUSES, "ALL"),
+      ownership: OWNERSHIPS.find((value) => value === p.get("ownership")) ?? "all",
       search: p.get("q") ?? "",
     };
   }
@@ -74,6 +85,7 @@
   let search = $state(start.search);
   let fields = $state(start.fields);
   let status = $state<Status>(start.status);
+  let ownership = $state<Ownership>(start.ownership);
   let filtersOpen = $state(activeFilterCount(start.fields) > 0);
   const filterCount = $derived(activeFilterCount(fields));
 
@@ -87,6 +99,7 @@
     const q = new URLSearchParams();
     if (search.trim()) q.set("q", search.trim());
     if (status !== "ALL") q.set("status", status);
+    if (ownership !== "all") q.set("ownership", ownership);
     fieldsToQuery(fields, q, fields.sortBy !== "created_at" || fields.sortOrder !== "desc");
     return q.toString();
   }
@@ -106,16 +119,27 @@
     filterSig = sig;
   });
 
+  const pending = new PendingAnswers();
+  $effect(() => {
+    const key = session.sessionKey;
+    if (key) void pending.load(fetch, key);
+    else pending.forAccount(null);
+  });
+  // an accepted invite or offer adds a chart to the list
+  let reload = $state(0);
+
   let myCharts = $state<Chart[]>([]);
   let pageCount = $state(0);
   let loading = $state(true);
   let reqToken = 0;
   $effect(() => {
+    void reload;
     const loggedIn = session.isLoggedIn;
     const key = session.sessionKey;
     const q = search.trim();
     const params: ChartParams = {
       status,
+      ownership,
       sort_by: fields.sortBy,
       sort_order: fields.sortOrder,
       page: dashPage - 1,
@@ -161,6 +185,8 @@
 
   <AdSlot />
 
+  <PendingInvites {pending} onaccepted={() => reload++} />
+
   <section class="space-y-5">
     <div class="flex items-end justify-between gap-3">
       <div class="space-y-0.5">
@@ -187,6 +213,7 @@
         />
       </div>
       <div class="grid grid-cols-[1fr_1fr_auto_auto] gap-2 sm:flex sm:shrink-0">
+        <Select bind:value={ownership} options={ownershipOptions} ariaLabel={t("dashboard.ownership")} class="col-span-4 min-w-0 sm:w-40" />
         <Select bind:value={status} options={statusOptions} ariaLabel={t("dashboard.status")} class="min-w-0 sm:w-36" />
         <Select bind:value={fields.sortBy} options={sortByOptions} ariaLabel={t("generic.sortBy")} class="min-w-0 sm:w-40" />
         <!-- order is a toggle rather than a dropdown so it never gets squeezed -->
@@ -236,6 +263,13 @@
         >
           <RiSearchLine class="size-8 opacity-50" />
           <p>{t("dashboard.noMatches")}</p>
+        </div>
+      {:else if ownership === "others"}
+        <div
+          class="text-muted-foreground flex flex-col items-center gap-2 rounded-2xl border border-dashed py-16 text-center text-sm"
+        >
+          <RiUserSharedLine class="size-8 opacity-50" />
+          <p>{t("dashboard.emptyShared")}</p>
         </div>
       {:else}
         <div

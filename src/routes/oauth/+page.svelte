@@ -13,7 +13,7 @@
   import { RiErrorWarningLine } from "$lib/icons.js";
   import SonolusLogo from "$lib/components/sonolus-logo.svelte";
 
-  type Scope = { scope: string; description?: string };
+  type Scope = { scope: string; description?: string; parent?: string | null };
   type AppInfo = { name: string; description?: string; redirect_uri: string; scopes: Scope[] };
 
   const params = $derived(page.url.searchParams);
@@ -210,8 +210,8 @@
         <h2 class="text-sm font-semibold">{t("oauth.accessRequestedBy", [app.name])}</h2>
         <ul class="divide-border/60 mt-1 divide-y">
           {#each app.scopes as s (s.scope)}
-            <li class="flex gap-3 py-3">
-              <span class="bg-primary mt-1 h-3.5 w-[3px] shrink-0 rounded-full"></span>
+            <li aria-level={s.parent ? 2 : 1} class={["flex gap-3 py-3", s.parent && "pl-6"]}>
+              <span class={["mt-1 h-3.5 w-[3px] shrink-0 rounded-full", s.parent ? "bg-primary/50" : "bg-primary"]}></span>
               <div class="min-w-0">
                 <p class="text-sm leading-snug font-medium">{s.description || s.scope}</p>
                 <code class="text-muted-foreground/60 font-mono text-xs">{s.scope}</code>

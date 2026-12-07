@@ -147,11 +147,12 @@ export function detectChartFormat(file: Blob): Promise<ChartFileInfo | null> {
 const FORMAT_LABELS: Record<ChartFormat, string> = {
   sus: "SUS",
   usc: "USC",
-  level_data: "LevelData",
+  level_data: "NSLD",
   pjsk: "PJSK",
   foreign_level_data: "LevelData",
 };
 
+// a zipped one can only be a Next SEKAI editor project
 export function chartFormatLabel(info: ChartFileInfo): string {
-  return FORMAT_LABELS[info.format];
+  return info.packing === "zip" ? "NXSP" : FORMAT_LABELS[info.format];
 }

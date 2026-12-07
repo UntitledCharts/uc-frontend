@@ -1,19 +1,23 @@
 <script lang="ts">
   import type { Chart } from "$lib/data/index.js";
-  import { compact, coverUrl, backgroundUrl, isStaffPick } from "$lib/data/index.js";
+  import { compact, coverUrl, backgroundUrl, isStaffPick, userPath } from "$lib/data/index.js";
   import CoverArt from "./cover-art.svelte";
   import LevelBadge from "./level-badge.svelte";
   import FormattedText from "./formatted-text.svelte";
-  import { RiHeart3Fill, RiChat3Line, RiEditLine, RiLinksLine, RiCheckLine } from "$lib/icons.js";
+  import { RiHeart3Fill, RiChat3Line, RiEditLine, RiLinksLine, RiCheckLine, RiUserSharedLine } from "$lib/icons.js";
   import { tierIcon, tierLabel } from "$lib/chart-tier.js";
-  import { t, i18n } from "$lib/i18n.svelte.js";
+  import { t, i18n, segments } from "$lib/i18n.svelte.js";
   import { cn } from "$lib/utils.js";
   import { prefs } from "$lib/state/preferences.svelte.js";
   import { SITE_URL } from "$lib/config.js";
+  import { session } from "$lib/state/session.svelte";
 
-  // One of the charter's own charts on the dashboard, in the style picked in settings. The title opens
-  // the chart; Edit and Copy link are always on the card, so there's nothing hidden behind hover or a sheet.
+  // One of the charter's own or shared charts on the dashboard, in the style picked in settings. The title
+  // opens the chart; Edit and Copy link are always on the card, so there's nothing
+  // hidden behind hover or a sheet. A shared one names its owner.
   let { chart }: { chart: Chart } = $props();
+
+  const shared = $derived(!!session.user && chart.author !== session.user.sonolus_id);
 
   const editHref = $derived(`/dashboard/edit/UnCh-${chart.id}`);
   const viewHref = $derived(`/levels/UnCh-${chart.id}`);
@@ -59,6 +63,21 @@
 
 {#snippet title(cls: string)}
   <a href={viewHref} class={cn("link block truncate font-bold", cls)}><FormattedText text={chart.title} /></a>
+{/snippet}
+
+{#snippet owner(cls: string)}
+  {#if shared}
+    <p class={cn("text-muted-foreground flex min-w-0 items-center gap-1", cls)} title={t("dashboard.sharedHint")}>
+      <RiUserSharedLine class="text-primary size-3.5 shrink-0" />
+      <span class="truncate">
+        {#each segments(t("dashboard.sharedBy")) as part, i (i)}
+          {#if typeof part === "string"}{part}{:else}
+            <a href={userPath(chart.author_handle)} class="text-foreground font-semibold hover:underline">{chart.author_username}</a>
+          {/if}
+        {/each}
+      </span>
+    </p>
+  {/if}
 {/snippet}
 
 {#snippet stats(cls: string)}
@@ -108,6 +127,7 @@
       <div class="min-w-0">
         {@render title("text-sm")}
         <p class="text-muted-foreground truncate text-xs"><FormattedText text={chart.artists} /></p>
+        {@render owner("text-xs")}
       </div>
       <div class="flex min-w-0 items-center justify-between gap-2">
         {@render status()}
@@ -140,6 +160,7 @@
       <div class="min-w-0">
         {@render title("text-lg")}
         <p class="text-muted-foreground truncate text-sm"><FormattedText text={chart.artists} /></p>
+        {@render owner("text-xs")}
       </div>
       <div class="mt-auto flex items-center justify-between gap-2 text-xs">
         <span class="text-accent min-w-0 truncate font-bold"><FormattedText text={chart.chart_design} /></span>
@@ -160,6 +181,7 @@
       </div>
       {@render title("mt-1 text-sm")}
       <p class="text-muted-foreground truncate text-xs"><FormattedText text={chart.artists} /></p>
+      {@render owner("text-[11px]")}
       {@render stats("mt-0.5 text-[11px]")}
     </div>
 

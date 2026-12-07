@@ -21,6 +21,8 @@ import type {
   ReportStatus,
   ReportTarget,
   AccountSummary,
+  CommentQuote,
+  ProfileViewer,
   ChartRevision,
   ChartViewer,
   ChartVisibilityChange,
@@ -69,6 +71,8 @@ function num(v: unknown, fallback = 0): number {
 function strings(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((item): item is string => typeof item === "string") : [];
 }
+export const rawList = (v: unknown): Raw[] => (Array.isArray(v) ? (v as Raw[]) : []);
+export const mapSummary = (a: Raw): AccountSummary => ({ id: str(a.id), handle: num(a.handle), username: str(a.username, "Unknown") });
 function difficulty(v: unknown): Difficulty | null {
   return (DIFFICULTIES as readonly unknown[]).includes(v) ? (v as Difficulty) : null;
 }
@@ -119,14 +123,14 @@ export async function send(url: string, init: RequestInit): Promise<Result> {
   }
 }
 
-const auth = (sessionKey?: string | null): RequestInit | undefined =>
+export const auth = (sessionKey?: string | null): RequestInit | undefined =>
   sessionKey ? { headers: bearer(sessionKey) } : undefined;
 
 export function jsonBody(body: unknown): { headers: Record<string, string>; body: string } {
   return { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
 
-async function getJson(
+export async function getJson(
   fetchFn: Fetch,
   url: string,
   init?: RequestInit,
@@ -140,7 +144,7 @@ async function getJson(
   }
 }
 
-async function getList(fetchFn: Fetch, url: string, init?: RequestInit): Promise<Raw[] | null> {
+export async function getList(fetchFn: Fetch, url: string, init?: RequestInit): Promise<Raw[] | null> {
   try {
     const res = await apiFetch(fetchFn, url, init);
     if (!res.ok) return null;
@@ -151,7 +155,7 @@ async function getList(fetchFn: Fetch, url: string, init?: RequestInit): Promise
   }
 }
 
-function query(params: Record<string, string | number | boolean | string[] | undefined>): string {
+export function query(params: Record<string, string | number | boolean | string[] | undefined>): string {
   const qs = new URLSearchParams();
   for (const [name, value] of Object.entries(params)) {
     if (value === undefined) continue;
@@ -185,6 +189,9 @@ export function mapChart(r: Raw): Chart {
     rating: num(r.rating),
     author: str(owner.id),
     author_handle: num(owner.handle),
+    author_username: str(owner.username, "Unknown"),
+    credited: rawList(r.credited).map(mapSummary),
+    chart_permissions: Array.isArray(r.chart_permissions) ? strings(r.chart_permissions) : null,
     chart_design: str(r.charter) || str(owner.username),
     title: str(r.title),
     artists: str(r.artists),
@@ -251,6 +258,8 @@ export function mapAccount(a: Raw = {}): Account {
     badges: mapBadges(a.badges),
     pending_deletion: !!a.pending_deletion,
     created_at: str(a.created_at) || null,
+    followers: num(a.followers),
+    following: num(a.following),
   };
 }
 
@@ -347,8 +356,6 @@ export async function fetchReviewQueue(
   return json ? mapPage(json) : null;
 }
 
-// newest first, needs chart.review
-const mapSummary = (a: Raw): AccountSummary => ({ id: str(a.id), handle: num(a.handle), username: str(a.username, "Unknown") });
 
 const STATUSES: readonly unknown[] = ["PUBLIC", "UNLISTED", "PRIVATE"];
 const status = (v: unknown): Chart["status"] | null => (STATUSES.includes(v) ? (v as Chart["status"]) : null);
@@ -369,8 +376,6 @@ function mapVisibilityChange(c: Raw): ChartVisibilityChange | null {
     created_at: str(c.created_at),
   };
 }
-
-const rawList = (v: unknown): Raw[] => (Array.isArray(v) ? (v as Raw[]) : []);
 
 export async function fetchRevisions(fetchFn: Fetch, id: string, sessionKey: string): Promise<ChartRevision[] | null> {
   const list = await getList(fetchFn, `${API_URL}/v1/charts/${id}/revisions`, auth(sessionKey));
@@ -528,19 +533,36 @@ export function editChart(sessionKey: string, id: string, data: EditData, files:
   return send(`${API_URL}/v1/charts/${id}`, { method: "PATCH", headers: bearer(sessionKey), body: fd });
 }
 
-export type Profile = { account: Account; charts: Chart[]; collaborations: Chart[] };
+// viewer is how the signed-in caller stands with the account, null for their own or without a session
+export type Profile = { account: Account; charts: Chart[]; collaborations: Chart[]; viewer: ProfileViewer | null };
 
-async function fetchProfile(fetchFn: Fetch, id: string): Promise<Profile | null> {
-  const j = await getJson(fetchFn, `${API_URL}/v1/accounts/${encodeURIComponent(id)}`);
+export async function fetchProfile(fetchFn: Fetch, id: string, sessionKey?: string | null): Promise<Profile | null> {
+  const j = await getJson(fetchFn, `${API_URL}/v1/accounts/${encodeURIComponent(id)}`, auth(sessionKey));
   if (!j || !j.account) return null;
   const charts = (value: unknown) => (Array.isArray(value) ? (value as Raw[]).map(mapChart) : []);
-  return { account: mapAccount(j.account as Raw), charts: charts(j.charts), collaborations: charts(j.collaborations) };
+  const viewer = j.viewer as Raw | null | undefined;
+  return {
+    account: mapAccount(j.account as Raw),
+    charts: charts(j.charts),
+    collaborations: charts(j.collaborations),
+    viewer: viewer ? { following: !!viewer.following, notify: !!viewer.notify, blocked: !!viewer.blocked } : null,
+  };
 }
 
 // profile pages are addressed by handle, but an account id works too
-export async function fetchAccountByHandle(fetchFn: Fetch, handle: string): Promise<Profile | null> {
+export async function fetchAccountByHandle(fetchFn: Fetch, handle: string, sessionKey?: string | null): Promise<Profile | null> {
   const h = /^\d+$/.test(handle) ? await getJson(fetchFn, `${API_URL}/v1/accounts/by-handle/${handle}`) : null;
-  return fetchProfile(fetchFn, h && typeof h.id === "string" ? h.id : handle);
+  return fetchProfile(fetchFn, h && typeof h.id === "string" ? h.id : handle, sessionKey);
+}
+
+function mapQuote(q: Raw): CommentQuote {
+  return {
+    id: num(q.id),
+    author: q.author ? mapSummary(q.author as Raw) : null,
+    content: typeof q.content === "string" ? q.content : null,
+    deleted: !!q.deleted,
+    blocked: !!q.blocked,
+  };
 }
 
 export function mapComment(r: Raw): Comment {
@@ -552,29 +574,50 @@ export function mapComment(r: Raw): Comment {
     deleted_at: str(r.deleted_at) || null,
     is_own: !!r.is_own,
     account: mapAccount(r.author as Raw),
+    blocked: !!r.blocked,
+    reply_to: r.reply_to ? mapQuote(r.reply_to as Raw) : null,
+    reply_count: num(r.reply_count),
   };
 }
 
-// the API pages comments by 10 and lists deleted ones too, blanked unless you moderate
+// the API pages comments by 10 and lists deleted ones too, blanked unless you moderate; replyTo lists only
+// the replies to that comment
 export async function fetchComments(
   fetchFn: Fetch,
   id: string,
   page = 0,
   sessionKey?: string | null,
+  replyTo?: number,
 ): Promise<{ data: Comment[]; pageCount: number }> {
-  const json = await getJson(fetchFn, `${API_URL}/v1/charts/${id}/comments?page=${page}`, auth(sessionKey));
+  const json = await getJson(
+    fetchFn,
+    `${API_URL}/v1/charts/${id}/comments?${query({ page, reply_to: replyTo })}`,
+    auth(sessionKey),
+  );
   if (!json) return { data: [], pageCount: 1 };
   const items = Array.isArray(json.items) ? (json.items as Raw[]) : [];
   const data = items.map(mapComment);
   return { data, pageCount: Math.max(1, num(json.page_count, 1)) };
 }
 
+// the comments page a comment sits on, counted from 0, null once it's gone
+export async function fetchCommentPage(
+  fetchFn: Fetch,
+  chartId: string,
+  commentId: number,
+  sessionKey?: string | null,
+): Promise<number | null> {
+  const json = await getJson(fetchFn, `${API_URL}/v1/charts/${chartId}/comments/${commentId}`, auth(sessionKey));
+  return json && typeof json.page === "number" ? json.page : null;
+}
+
 export async function postComment(
   sessionKey: string,
   chartId: string,
   content: string,
+  replyTo?: number,
 ): Promise<{ ok: true; comment: Comment } | Failure> {
-  const { headers, body } = jsonBody({ content });
+  const { headers, body } = jsonBody({ content, reply_to: replyTo });
   try {
     const res = await apiFetch(fetch, `${API_URL}/v1/charts/${chartId}/comments`, {
       method: "POST",

@@ -1,4 +1,5 @@
-import { API_URL, bearer, mapAccount, onUnauthorized, profileUrl, bannerUrl, STAFF_PERMISSIONS } from "$lib/data/index.js";
+import { API_URL, bearer, mapAccount, mergeHistory, onUnauthorized, profileUrl, bannerUrl, STAFF_PERMISSIONS } from "$lib/data/index.js";
+import { forgetHistory, storedHistory } from "./browse-history.js";
 import { browser } from "$app/environment";
 import { SONOLUS_HOST } from "$lib/config.js";
 
@@ -24,9 +25,13 @@ const EXPIRY_KEY = "expiry";
 // the stored session, readable before the session has loaded (e.g. in load functions); null on the server
 export function storedSessionKey(): string | null {
   if (!browser) return null;
-  const key = localStorage.getItem(SESSION_KEY);
-  const expiry = Number(localStorage.getItem(EXPIRY_KEY));
-  return key && expiry > Date.now() ? key : null;
+  try {
+    const key = localStorage.getItem(SESSION_KEY);
+    const expiry = Number(localStorage.getItem(EXPIRY_KEY));
+    return key && expiry > Date.now() ? key : null;
+  } catch {
+    return null;
+  }
 }
 
 class SessionState {
@@ -45,6 +50,10 @@ class SessionState {
 
   // reactive, so what an account loaded follows a new key for the same account too
   sessionKey = $state<string | null>(null);
+  // the session this tab's pages belong to: the stored one it started with until an account loads, then
+  // that account's; activity goes out only under it
+  heldKey: string | null = storedSessionKey();
+  private loadingKey: string | null = null;
 
   // the signed-in account's staff permissions, the api still checks every request
   can = (permission: string): boolean => !!this.user?.permissions.includes(permission);
@@ -88,11 +97,15 @@ class SessionState {
     }
   };
 
-  // stores a new session from any login, Sonolus or a linked provider
+  // stores a new session from any login, Sonolus or a linked provider; what this browser looked at while
+  // logged out goes to the account once
   signIn = async (key: string, expiresAt: number) => {
     localStorage.setItem(SESSION_KEY, key);
     localStorage.setItem(EXPIRY_KEY, String(expiresAt));
     await this.loadUser(key);
+    if (!this.isLoggedIn || this.sessionKey !== key) return;
+    const history = storedHistory();
+    if (history && (await mergeHistory(key, history)).ok) forgetHistory(history);
   };
 
   // no "noopener" here: with it, window.open always returns null and a blocked popup can't be detected
@@ -152,8 +165,12 @@ class SessionState {
   };
 
   loadUser = async (key: string) => {
+    this.loadingKey = key;
+    // a logout or another login while this was loading wins
+    const current = () => this.loadingKey === key;
     try {
       const res = await fetch(`${API_URL}/v1/me`, { headers: bearer(key) });
+      if (!current()) return;
       if (!res.ok) {
         if (res.status === 401) this.reject(key);
         return;
@@ -163,9 +180,11 @@ class SessionState {
         unread_notifications?: number;
         unread_critical_notifications?: number;
       };
+      if (!current()) return;
       const account = mapAccount(me.account);
       this.setUnread(me.unread_notifications ?? 0, me.unread_critical_notifications ?? 0);
 
+      this.heldKey = key;
       this.sessionKey = key;
       this.user = {
         sonolus_id: account.sonolus_id,
@@ -225,6 +244,8 @@ class SessionState {
       localStorage.removeItem(SESSION_KEY);
       localStorage.removeItem(EXPIRY_KEY);
     }
+    this.heldKey = null;
+    this.loadingKey = null;
     this.sessionKey = null;
     this.isLoggedIn = false;
     this.user = null;
