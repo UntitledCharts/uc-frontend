@@ -10,22 +10,26 @@ const FLUSH_MS = 30_000;
 const BATCH = 50;
 
 let queue: ActivityEvent[] = [];
+// the session the queue was gathered under; once another one is stored (another tab logged in) it's dropped
+let queueKey: string | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 function flush(keepalive = false): void {
   if (timer) clearTimeout(timer);
   timer = null;
   const key = storedSessionKey();
-  if (!key) {
-    queue = [];
-    return;
-  }
-  while (queue.length) void reportActivity(key, queue.splice(0, BATCH), keepalive);
+  if (key && key === queueKey) while (queue.length) void reportActivity(key, queue.splice(0, BATCH), keepalive);
+  queue = [];
 }
 
 // timed events of one chart add up until they're sent, so a song played in parts counts as one listen
 function queueEvent(event: ActivityEvent): void {
-  if (!browser || !storedSessionKey()) return;
+  const key = browser ? storedSessionKey() : null;
+  if (!key) return;
+  if (key !== queueKey) {
+    queue = [];
+    queueKey = key;
+  }
   const same =
     event.type === "preview" || event.type === "dwell"
       ? queue.find((e) => e.type === event.type && "chart_id" in e && e.chart_id === event.chart_id)
@@ -45,9 +49,11 @@ export class Stopwatch {
 
   constructor(
     private readonly type: "preview" | "dwell",
-    private readonly chartId: string,
+    readonly chartId: string,
   ) {
     watches.add(this);
+    // a page opened in a background tab starts counting once it's shown
+    if (type === "dwell" && document.visibilityState === "hidden") this.hiddenWhileRunning = true;
   }
 
   start(): void {

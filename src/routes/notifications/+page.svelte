@@ -14,6 +14,7 @@
   import { t } from "$lib/i18n.svelte.js";
   import { cn } from "$lib/utils.js";
   import { page } from "$app/state";
+  import { untrack } from "svelte";
   import { session } from "$lib/state/session.svelte";
   import { PagedList } from "$lib/state/paged-list.svelte.js";
   import { PendingAnswers } from "$lib/state/pending-answers.svelte.js";
@@ -87,12 +88,17 @@
     return { data: rows.slice(index * size, (index + 1) * size), pageCount: Math.max(1, Math.ceil(rows.length / size)) };
   });
 
-  // invites and offers on screen can be answered while they're pending, which one list call tells for all
+  // invites and offers on screen can be answered while they're pending, which one list call tells for all;
+  // new rows with one it doesn't know yet ask again
   const pending = new PendingAnswers();
-  const answerable = $derived(list.items.some((item) => renderNotification(item).answer));
+  const answers = $derived(list.items.flatMap((item) => renderNotification(item).answer ?? []));
   $effect(() => {
     const sessionKey = session.sessionKey;
-    if (sessionKey && answerable && !pending.loaded) void pending.load(fetch, sessionKey);
+    const shown = answers;
+    untrack(() => {
+      pending.forAccount(sessionKey);
+      if (sessionKey && shown.some((answer) => !pending.known(answer))) void pending.load(fetch, sessionKey);
+    });
   });
 
   // what's on screen is read, a load that was replaced before it showed marks nothing

@@ -28,6 +28,7 @@
     fetchBlocks(fetch, key, p - 1).then((result) => {
       if (!alive) return;
       entries = result?.data ?? [];
+      unblocked = new Set();
       pageCount = result?.pageCount ?? 1;
       failed = !result;
       loading = false;

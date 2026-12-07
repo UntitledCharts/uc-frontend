@@ -210,7 +210,7 @@
         <h2 class="text-sm font-semibold">{t("oauth.accessRequestedBy", [app.name])}</h2>
         <ul class="divide-border/60 mt-1 divide-y">
           {#each app.scopes as s (s.scope)}
-            <li class={["flex gap-3 py-3", s.parent && "pl-6"]}>
+            <li aria-level={s.parent ? 2 : 1} class={["flex gap-3 py-3", s.parent && "pl-6"]}>
               <span class={["mt-1 h-3.5 w-[3px] shrink-0 rounded-full", s.parent ? "bg-primary/50" : "bg-primary"]}></span>
               <div class="min-w-0">
                 <p class="text-sm leading-snug font-medium">{s.description || s.scope}</p>

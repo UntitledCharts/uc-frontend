@@ -34,13 +34,14 @@
     e.preventDefault();
     const key = session.sessionKey;
     if (!key || !canPost) return;
+    const target = replyTo?.chart_id === chartId ? replyTo.id : undefined;
     busy = true;
     error = null;
-    const res = await postComment(key, chartId, content, replyTo?.id);
+    const res = await postComment(key, chartId, content, target);
     busy = false;
     if (res.ok) {
       text = "";
-      replyTo = null;
+      if (replyTo?.id === target) replyTo = null;
       onposted(res.comment);
     } else {
       error = socialFailure(res);

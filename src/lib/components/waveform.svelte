@@ -58,6 +58,8 @@
     const { default: WaveSurfer } = await import("wavesurfer.js");
     if (mine !== token || !el.isConnected) return;
 
+    // the old player goes without a pause event
+    listening?.stop();
     ws?.destroy();
     ready = false;
     playing = false;
@@ -100,7 +102,13 @@
     ws.on("play", () => {
       playing = true;
       claimPlayback(api);
-      if (chartId) (listening ??= new Stopwatch("preview", chartId)).start();
+      if (chartId) {
+        if (listening?.chartId !== chartId) {
+          listening?.end();
+          listening = new Stopwatch("preview", chartId);
+        }
+        listening.start();
+      }
     });
     ws.on("pause", () => {
       playing = false;

@@ -27,23 +27,28 @@
     settings = null;
     failed = false;
     error = null;
+    let alive = true;
     fetchChartNotifications(fetch, key, id).then((loaded) => {
-      if (key !== session.sessionKey || id !== chartId) return;
+      if (!alive) return;
       settings = loaded;
       failed = !loaded;
     });
+    return () => {
+      alive = false;
+    };
   });
 
   async function toggle(template: string, on: boolean) {
     const key = session.sessionKey;
+    const id = chartId;
     if (!key || !settings || busy) return;
     const before = settings;
     settings = { ...settings, [template]: on };
     busy = true;
     error = null;
-    const res = await updateChartNotifications(key, chartId, { [template]: on });
+    const res = await updateChartNotifications(key, id, { [template]: on });
     busy = false;
-    if (!res.ok) {
+    if (!res.ok && id === chartId && key === session.sessionKey) {
       settings = before;
       error = socialFailure(res);
     }

@@ -27,6 +27,11 @@
     const result = pending.answered[PendingAnswers.id(answer)];
     if (!error && result) onanswered?.(result);
   }
+
+  function retry() {
+    const key = session.sessionKey;
+    if (key) void pending.load(fetch, key);
+  }
 </script>
 
 {#if answered}
@@ -42,6 +47,11 @@
     <Button type="button" size="sm" variant="outline" disabled={busy} onclick={() => reply(false)} class="rounded-full">
       <RiCloseLine class="size-4" />{t("social.decline")}
     </Button>
+  </div>
+{:else if pending.failed}
+  <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
+    <span class="text-muted-foreground">{t("generic.error")}</span>
+    <Button type="button" size="sm" variant="outline" onclick={retry} class="rounded-full">{t("generic.tryAgain")}</Button>
   </div>
 {/if}
 {#if error}<p role="alert" class="mt-1 text-xs text-rose-500">{error}</p>{/if}

@@ -28,6 +28,8 @@
     void list;
     void accountId;
     page = 1;
+    entries = [];
+    pageCount = 1;
   });
 
   $effect(() => {

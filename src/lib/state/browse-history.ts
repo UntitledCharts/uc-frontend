@@ -44,6 +44,15 @@ export function storedHistory(): BrowseHistory | null {
   return history.chart_ids.length || history.searches.length ? history : null;
 }
 
-export function clearHistory(): void {
-  localStorage.removeItem(KEY);
+// what a login handed to the account goes, anything looked at while that was on its way stays
+export function forgetHistory(sent: BrowseHistory): void {
+  const charts = new Set(sent.chart_ids);
+  const searches = new Set(sent.searches.map((search) => JSON.stringify(search)));
+  const history = read();
+  const left = {
+    chart_ids: history.chart_ids.filter((id) => !charts.has(id)),
+    searches: history.searches.filter((search) => !searches.has(JSON.stringify(search))),
+  };
+  if (left.chart_ids.length || left.searches.length) write(left);
+  else localStorage.removeItem(KEY);
 }

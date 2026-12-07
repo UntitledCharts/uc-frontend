@@ -1,10 +1,12 @@
 <script lang="ts">
   import { i18n, segments, t } from "$lib/i18n.svelte.js";
+  import { session } from "$lib/state/session.svelte";
   import { levelPath, userPath, type NotificationAnswer } from "$lib/data/index.js";
   import type { Answered, PendingAnswers } from "$lib/state/pending-answers.svelte.js";
   import CoverArt from "./cover-art.svelte";
   import FormattedText from "./formatted-text.svelte";
   import AnswerButtons from "./answer-buttons.svelte";
+  import Button from "./button.svelte";
 
   // collaboration invites and ownership offers waiting on the viewer, hidden while there are none
   let { pending, onaccepted }: { pending: PendingAnswers; onaccepted: () => void } = $props();
@@ -52,14 +54,25 @@
     done = [...done, row];
     if (result === "accepted") onaccepted();
   }
+
+  function retry() {
+    const key = session.sessionKey;
+    if (key) void pending.load(fetch, key);
+  }
 </script>
 
-{#if rows.length}
+{#if rows.length || pending.failed}
   <section class="space-y-3">
     <div class="space-y-0.5">
       <h2 class="text-lg font-semibold tracking-tight">{t("dashboard.pendingTitle")}</h2>
       <p class="text-muted-foreground text-sm">{t("dashboard.pendingHint")}</p>
     </div>
+    {#if pending.failed}
+      <div class="text-muted-foreground flex flex-wrap items-center gap-3 text-sm">
+        <p>{t("generic.error")}</p>
+        <Button type="button" size="sm" variant="outline" class="rounded-full" onclick={retry}>{t("generic.tryAgain")}</Button>
+      </div>
+    {/if}
     <ul class="grid gap-3 sm:grid-cols-2">
       {#each rows as row (row.key)}
         <li class="bg-card flex gap-3 rounded-2xl p-3">

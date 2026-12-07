@@ -60,13 +60,18 @@
     invitees = { ...invitees, ...found };
   }
 
+  // only the newest load lands, so an older one can't bring back a removed collaborator
+  let loads = 0;
   async function load() {
     const key = session.sessionKey;
     if (!key) return;
+    const mine = ++loads;
     const list = await fetchCollaborators(fetch, key, chartId);
+    if (mine !== loads) return;
     failed = !list;
     if (list) {
       await resolve(list.invites.map((item) => item.account_id));
+      if (mine !== loads) return;
       collaborators = list.collaborators;
       invites = list.invites;
     }

@@ -128,7 +128,7 @@
 
           <ul class="space-y-1.5">
             {#each a.scopes as s (s.scope)}
-              <li class={["bg-muted/40 flex items-start gap-2.5 rounded-lg px-3 py-2", s.parent && "ml-6"]}>
+              <li aria-level={s.parent ? 2 : 1} class={["bg-muted/40 flex items-start gap-2.5 rounded-lg px-3 py-2", s.parent && "ml-6"]}>
                 <RiCheckLine class="text-primary mt-0.5 size-4 shrink-0" />
                 <div class="min-w-0">
                   <p class="text-sm font-medium">{s.description || s.scope}</p>

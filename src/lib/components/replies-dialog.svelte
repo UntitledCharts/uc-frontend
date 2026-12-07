@@ -27,6 +27,8 @@
     void comment?.id;
     page = 1;
     shown = new Set();
+    replies = [];
+    pageCount = 1;
   });
 
   $effect(() => {

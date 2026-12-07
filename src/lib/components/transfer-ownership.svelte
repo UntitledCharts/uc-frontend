@@ -20,6 +20,7 @@
 
   let offer = $state<OwnershipOffer | null>(null);
   let loaded = $state(false);
+  let failed = $state(false);
   let picked = $state("");
   let error = $state<string | null>(null);
   let busy = $state(false);
@@ -29,7 +30,8 @@
     const key = session.sessionKey;
     if (!key) return;
     fetchTransfer(fetch, key, chartId).then((current) => {
-      offer = current;
+      offer = current ?? null;
+      failed = current === undefined;
       loaded = true;
     });
   });
@@ -46,7 +48,7 @@
     if (!key || !picked) return null;
     const res = await offerTransfer(key, chartId, picked);
     if (!res.ok) return socialFailure(res);
-    offer = await fetchTransfer(fetch, key, chartId);
+    offer = res.offer;
     picked = "";
     return null;
   }
@@ -70,6 +72,8 @@
   </div>
   {#if !loaded}
     <div class="grid place-items-center py-4"><span class="loading loading-spinner loading-sm text-muted-foreground"></span></div>
+  {:else if failed}
+    <p class="text-muted-foreground text-sm">{t("generic.error")}</p>
   {:else if offer}
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <p class="text-sm">

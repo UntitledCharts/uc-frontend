@@ -227,6 +227,11 @@
   let commentCount = $derived(chart.comment_count);
   let replyTo = $state<Comment | null>(null);
   let highlight = $state<number | null>(null);
+  $effect.pre(() => {
+    void chart.id;
+    replyTo = null;
+    highlight = null;
+  });
 
   // newest first, so a new comment goes on top of the first page
   function commentPosted(comment: Comment) {
@@ -238,8 +243,9 @@
   }
 
   async function jumpTo(id: number) {
-    const at = await fetchCommentPage(fetch, chart.id, id, storedSessionKey());
-    if (at === null) return;
+    const chartId = chart.id;
+    const at = await fetchCommentPage(fetch, chartId, id, storedSessionKey());
+    if (at === null || chart.id !== chartId) return;
     highlight = id;
     if (cPage !== at + 1) cPage = at + 1;
     else document.getElementById(`comment-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });

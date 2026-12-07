@@ -26,8 +26,15 @@
     class?: string;
   } = $props();
 
-  let busy = $state(false);
+  // the optimistic viewer of the request in flight; a newer viewer (another account, a reload) takes over
+  let pending = $state<ProfileViewer | null>(null);
+  const busy = $derived(pending !== null && pending === viewer);
   let error = $state<string | null>(null);
+
+  $effect(() => {
+    void accountId;
+    error = null;
+  });
 
   const own = $derived(session.user?.sonolus_id === accountId);
   const height = $derived(size === "sm" ? "h-8 px-3 text-xs" : "h-11 px-4 text-sm");
@@ -38,11 +45,12 @@
     if (!key || !viewer || busy) return;
     const before = viewer;
     viewer = next;
-    busy = true;
+    const mine = viewer;
+    pending = mine;
     error = null;
     const res = await action(key);
-    busy = false;
-    if (!res.ok) {
+    if (pending === mine) pending = null;
+    if (!res.ok && viewer === mine) {
       // unfollowed somewhere else since this page loaded
       viewer = res.code === "error.follow.not_following" ? { ...before, following: false, notify: false } : before;
       error = socialFailure(res);

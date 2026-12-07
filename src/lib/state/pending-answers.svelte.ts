@@ -16,17 +16,35 @@ export type Answered = "accepted" | "declined" | "gone";
 export class PendingAnswers {
   invites = $state<CollaboratorInvite[]>([]);
   offers = $state<OwnershipOffer[]>([]);
-  loaded = $state(false);
+  // the last load missed a list, what's here is from before it
+  failed = $state(false);
   answered = $state<Record<string, Answered>>({});
   #key: string | null = null;
+  #loads = 0;
+
+  // another account starts over, and a load still on its way for the previous one lands nowhere
+  forAccount(sessionKey: string | null): void {
+    if (this.#key === sessionKey) return;
+    this.#key = sessionKey;
+    this.#loads++;
+    this.invites = [];
+    this.offers = [];
+    this.failed = false;
+    this.answered = {};
+  }
 
   async load(fetchFn: typeof fetch, sessionKey: string): Promise<void> {
-    this.#key = sessionKey;
+    this.forAccount(sessionKey);
+    const mine = ++this.#loads;
     const [invites, offers] = await Promise.all([fetchMyInvites(fetchFn, sessionKey), fetchMyOffers(fetchFn, sessionKey)]);
-    if (this.#key !== sessionKey) return;
-    this.invites = invites ?? [];
-    this.offers = offers ?? [];
-    this.loaded = true;
+    if (mine !== this.#loads) return;
+    if (invites) this.invites = invites;
+    if (offers) this.offers = offers;
+    this.failed = !invites || !offers;
+  }
+
+  known(answer: NotificationAnswer): boolean {
+    return this.pending(answer) || PendingAnswers.id(answer) in this.answered;
   }
 
   static id(answer: NotificationAnswer): string {

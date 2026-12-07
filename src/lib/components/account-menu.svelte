@@ -33,6 +33,7 @@
   let pending = $state<Item | null>(null);
   let confirmOpen = $state(false);
   let blockOpen = $state(false);
+  let blocking = $state(false);
   let busy = $state(false);
   let message = $state<{ ok: boolean; text: string } | null>(null);
 
@@ -47,10 +48,15 @@
     if (res.ok) await invalidateAll();
   }
 
+  // one block or unblock at a time, and its answer only counts while the same account and session are shown
   async function block(): Promise<string | null> {
     const key = session.sessionKey;
-    if (!key || !viewer) return null;
-    const res = await blockAccount(key, account.sonolus_id);
+    const id = account.sonolus_id;
+    if (!key || !viewer || blocking) return null;
+    blocking = true;
+    const res = await blockAccount(key, id);
+    blocking = false;
+    if (account.sonolus_id !== id || session.sessionKey !== key) return null;
     if (!res.ok) return socialFailure(res);
     viewer = { following: false, notify: false, blocked: true };
     return null;
@@ -58,9 +64,13 @@
 
   async function unblock() {
     const key = session.sessionKey;
-    if (!key || !viewer) return;
+    const id = account.sonolus_id;
+    if (!key || !viewer || blocking) return;
     message = null;
-    const res = await unblockAccount(key, account.sonolus_id);
+    blocking = true;
+    const res = await unblockAccount(key, id);
+    blocking = false;
+    if (account.sonolus_id !== id || session.sessionKey !== key || !viewer) return;
     if (res.ok) viewer = { ...viewer, blocked: false };
     else message = { ok: false, text: socialFailure(res) };
   }
@@ -73,6 +83,7 @@
         <button
           type="button"
           role="menuitem"
+          disabled={blocking}
           onclick={() => {
             close();
             message = null;

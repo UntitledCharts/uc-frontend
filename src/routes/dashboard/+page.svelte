@@ -123,6 +123,7 @@
   $effect(() => {
     const key = session.sessionKey;
     if (key) void pending.load(fetch, key);
+    else pending.forAccount(null);
   });
   // an accepted invite or offer adds a chart to the list
   let reload = $state(0);

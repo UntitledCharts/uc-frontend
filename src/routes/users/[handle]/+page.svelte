@@ -72,11 +72,13 @@
   let unblockError = $state<string | null>(null);
   async function unblock() {
     const key = session.sessionKey;
+    const id = account.sonolus_id;
     if (!key || !viewer) return;
     unblocking = true;
     unblockError = null;
-    const res = await unblockAccount(key, account.sonolus_id);
+    const res = await unblockAccount(key, id);
     unblocking = false;
+    if (account.sonolus_id !== id || !viewer) return;
     if (res.ok) viewer = { ...viewer, blocked: false };
     else unblockError = socialFailure(res);
   }

@@ -1,5 +1,6 @@
 import {
   API_URL,
+  apiFetch,
   auth,
   bearer,
   getJson,
@@ -8,12 +9,14 @@ import {
   mapAccount,
   mapSummary,
   rawList,
+  readError,
   send,
   type Failure,
   type Paged,
   type Result,
 } from "./api.js";
 import { t } from "$lib/i18n.svelte.js";
+import { statusMessage } from "$lib/errors.js";
 import {
   CHART_PERMISSIONS,
   type Account,
@@ -173,14 +176,26 @@ export async function fetchMyOffers(fetchFn: Fetch, sessionKey: string): Promise
 export const answerOffer = (sessionKey: string, chartId: string, accept: boolean): Promise<Result> =>
   send(`${API_URL}/v1/me/ownership-offers/${chartId}/${accept ? "accept" : "decline"}`, { method: "POST", headers: bearer(sessionKey) });
 
-// the chart's pending offer, null when there's none
-export async function fetchTransfer(fetchFn: Fetch, sessionKey: string, chartId: string): Promise<OwnershipOffer | null> {
-  const json = await getJson(fetchFn, `${chart(chartId)}/transfer`, auth(sessionKey));
-  return json ? mapOffer(json) : null;
+// the chart's pending offer, null when there's none, undefined when it couldn't be read
+export async function fetchTransfer(fetchFn: Fetch, sessionKey: string, chartId: string): Promise<OwnershipOffer | null | undefined> {
+  try {
+    const res = await apiFetch(fetchFn, `${chart(chartId)}/transfer`, auth(sessionKey));
+    if (res.status === 404) return null;
+    return res.ok ? mapOffer(await res.json()) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
-export const offerTransfer = (sessionKey: string, chartId: string, accountId: string): Promise<Result> =>
-  send(`${chart(chartId)}/transfer`, withBody(sessionKey, "POST", { account_id: accountId }));
+export async function offerTransfer(sessionKey: string, chartId: string, accountId: string): Promise<{ ok: true; offer: OwnershipOffer } | Failure> {
+  try {
+    const res = await apiFetch(fetch, `${chart(chartId)}/transfer`, withBody(sessionKey, "POST", { account_id: accountId }));
+    if (!res.ok) return await readError(res);
+    return { ok: true, offer: mapOffer(await res.json()) };
+  } catch {
+    return { ok: false, error: statusMessage(0), code: null };
+  }
+}
 
 export const cancelTransfer = (sessionKey: string, chartId: string): Promise<Result> =>
   send(`${chart(chartId)}/transfer`, { method: "DELETE", headers: bearer(sessionKey) });
