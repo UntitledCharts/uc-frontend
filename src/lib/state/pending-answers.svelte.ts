@@ -38,8 +38,10 @@ export class PendingAnswers {
     const mine = ++this.#loads;
     const [invites, offers] = await Promise.all([fetchMyInvites(fetchFn, sessionKey), fetchMyOffers(fetchFn, sessionKey)]);
     if (mine !== this.#loads) return;
-    if (invites) this.invites = invites;
-    if (offers) this.offers = offers;
+    // one answered while this was on its way stays answered
+    const open = (answer: NotificationAnswer) => !(PendingAnswers.id(answer) in this.answered);
+    if (invites) this.invites = invites.filter((invite) => open(PendingAnswers.ofInvite(invite)));
+    if (offers) this.offers = offers.filter((offer) => open(PendingAnswers.ofOffer(offer)));
     this.failed = !invites || !offers;
   }
 
@@ -47,14 +49,28 @@ export class PendingAnswers {
     return this.pending(answer) || PendingAnswers.id(answer) in this.answered;
   }
 
-  static id(answer: NotificationAnswer): string {
-    return answer.kind === "invite" ? `invite:${answer.id}` : `offer:${answer.chartId}`;
+  static ofInvite(invite: CollaboratorInvite): NotificationAnswer {
+    return { kind: "invite", id: invite.id, expires: invite.expires_at };
   }
 
+  static ofOffer(offer: OwnershipOffer): NotificationAnswer {
+    return { kind: "offer", chartId: offer.chart_id, expires: offer.expires_at };
+  }
+
+  // a chart has one offer at a time, its expiry tells a later offer apart from the one a notification is about
+  static id(answer: NotificationAnswer): string {
+    return answer.kind === "invite" ? `invite:${answer.id}` : `offer:${answer.chartId}:${Date.parse(answer.expires)}`;
+  }
+
+  #ids = $derived(
+    new Set([
+      ...this.invites.map((invite) => PendingAnswers.id(PendingAnswers.ofInvite(invite))),
+      ...this.offers.map((offer) => PendingAnswers.id(PendingAnswers.ofOffer(offer))),
+    ]),
+  );
+
   pending(answer: NotificationAnswer): boolean {
-    return answer.kind === "invite"
-      ? this.invites.some((invite) => invite.id === answer.id)
-      : this.offers.some((offer) => offer.chart_id === answer.chartId);
+    return this.#ids.has(PendingAnswers.id(answer));
   }
 
   // null once it's settled, the error to show otherwise
@@ -62,13 +78,10 @@ export class PendingAnswers {
     const res = answer.kind === "invite" ? await answerInvite(sessionKey, answer.id, accept) : await answerOffer(sessionKey, answer.chartId, accept);
     const gone = !res.ok && (res.code === "error.collaboration.invite_not_found" || res.code === "error.ownership.offer_not_found");
     if (!res.ok && !gone) return socialFailure(res);
-    this.answered = { ...this.answered, [PendingAnswers.id(answer)]: gone ? "gone" : accept ? "accepted" : "declined" };
-    this.#drop(answer);
+    const id = PendingAnswers.id(answer);
+    this.answered = { ...this.answered, [id]: gone ? "gone" : accept ? "accepted" : "declined" };
+    this.invites = this.invites.filter((invite) => PendingAnswers.id(PendingAnswers.ofInvite(invite)) !== id);
+    this.offers = this.offers.filter((offer) => PendingAnswers.id(PendingAnswers.ofOffer(offer)) !== id);
     return null;
-  }
-
-  #drop(answer: NotificationAnswer): void {
-    if (answer.kind === "invite") this.invites = this.invites.filter((invite) => invite.id !== answer.id);
-    else this.offers = this.offers.filter((offer) => offer.chart_id !== answer.chartId);
   }
 }

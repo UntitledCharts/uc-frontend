@@ -2,7 +2,7 @@
   import { i18n, segments, t } from "$lib/i18n.svelte.js";
   import { session } from "$lib/state/session.svelte";
   import { levelPath, userPath, type NotificationAnswer } from "$lib/data/index.js";
-  import type { Answered, PendingAnswers } from "$lib/state/pending-answers.svelte.js";
+  import { PendingAnswers, type Answered } from "$lib/state/pending-answers.svelte.js";
   import CoverArt from "./cover-art.svelte";
   import FormattedText from "./formatted-text.svelte";
   import AnswerButtons from "./answer-buttons.svelte";
@@ -26,25 +26,25 @@
   let done = $state<Row[]>([]);
   const rows = $derived<Row[]>([
     ...pending.offers.map((offer) => ({
-      key: `offer:${offer.chart_id}`,
+      key: PendingAnswers.id(PendingAnswers.ofOffer(offer)),
       chartId: offer.chart_id,
       title: offer.chart_title,
       jacket: offer.jacket,
       text: "dashboard.offerFrom",
       who: offer.owner.username,
       whoHandle: offer.owner.handle,
-      answer: { kind: "offer", chartId: offer.chart_id, expires: offer.expires_at } as const,
+      answer: PendingAnswers.ofOffer(offer),
       permissions: [],
     })),
     ...pending.invites.map((invite) => ({
-      key: `invite:${invite.id}`,
+      key: PendingAnswers.id(PendingAnswers.ofInvite(invite)),
       chartId: invite.chart_id,
       title: invite.chart_title,
       jacket: invite.jacket,
       text: "dashboard.inviteFrom",
       who: invite.inviter?.username ?? t("generic.deletedAccount"),
       whoHandle: invite.inviter?.handle ?? null,
-      answer: { kind: "invite", id: invite.id, expires: invite.expires_at } as const,
+      answer: PendingAnswers.ofInvite(invite),
       permissions: invite.permissions,
     })),
     ...done,

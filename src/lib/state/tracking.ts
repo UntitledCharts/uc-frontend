@@ -45,6 +45,8 @@ const watches = new Set<Stopwatch>();
 // while the tab is hidden, listening goes on
 export class Stopwatch {
   private since: number | null = null;
+  // time counted under one session isn't handed to the next one
+  private key: string | null = null;
   private hiddenWhileRunning = false;
 
   constructor(
@@ -57,14 +59,16 @@ export class Stopwatch {
   }
 
   start(): void {
-    this.since ??= performance.now();
+    if (this.since !== null) return;
+    this.since = performance.now();
+    this.key = storedSessionKey();
   }
 
   stop(): void {
     if (this.since === null) return;
     const seconds = (performance.now() - this.since) / 1000;
     this.since = null;
-    queueEvent({ type: this.type, chart_id: this.chartId, seconds });
+    if (storedSessionKey() === this.key) queueEvent({ type: this.type, chart_id: this.chartId, seconds });
   }
 
   end(): void {
