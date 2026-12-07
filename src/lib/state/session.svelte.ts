@@ -46,6 +46,8 @@ class SessionState {
 
   // reactive, so what an account loaded follows a new key for the same account too
   sessionKey = $state<string | null>(null);
+  // the session this tab took up, there before its account loads and kept if that fails
+  heldKey: string | null = storedSessionKey();
 
   // the signed-in account's staff permissions, the api still checks every request
   can = (permission: string): boolean => !!this.user?.permissions.includes(permission);
@@ -156,6 +158,7 @@ class SessionState {
   };
 
   loadUser = async (key: string) => {
+    this.heldKey = key;
     try {
       const res = await fetch(`${API_URL}/v1/me`, { headers: bearer(key) });
       if (!res.ok) {
@@ -229,6 +232,7 @@ class SessionState {
       localStorage.removeItem(SESSION_KEY);
       localStorage.removeItem(EXPIRY_KEY);
     }
+    this.heldKey = null;
     this.sessionKey = null;
     this.isLoggedIn = false;
     this.user = null;

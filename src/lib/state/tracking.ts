@@ -1,5 +1,4 @@
 import { browser } from "$app/environment";
-import { untrack } from "svelte";
 import { reportActivity, type ActivityEvent, type HistorySearch } from "$lib/data/index.js";
 import { addChart, addSearch } from "./browse-history.js";
 import { session, storedSessionKey } from "./session.svelte";
@@ -15,9 +14,6 @@ let queue: ActivityEvent[] = [];
 let queueKey: string | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 
-// the session this tab's pages belong to: the one it signed in with, or the stored one while that loads
-const viewKey = (): string | null => untrack(() => (session.loading ? storedSessionKey() : session.sessionKey));
-
 function flush(keepalive = false): void {
   if (timer) clearTimeout(timer);
   timer = null;
@@ -28,7 +24,8 @@ function flush(keepalive = false): void {
 
 // timed events of one chart add up until they're sent, so a song played in parts counts as one listen
 function queueEvent(event: ActivityEvent): void {
-  const key = browser ? viewKey() : null;
+  // the tab's own session, and only while it's still the stored one
+  const key = browser ? session.heldKey : null;
   if (!key || key !== storedSessionKey()) return;
   if (key !== queueKey) {
     queue = [];
@@ -65,14 +62,14 @@ export class Stopwatch {
   start(): void {
     if (this.since !== null) return;
     this.since = performance.now();
-    this.key = viewKey();
+    this.key = session.heldKey;
   }
 
   stop(): void {
     if (this.since === null) return;
     const seconds = (performance.now() - this.since) / 1000;
     this.since = null;
-    if (viewKey() === this.key) queueEvent({ type: this.type, chart_id: this.chartId, seconds });
+    if (session.heldKey === this.key) queueEvent({ type: this.type, chart_id: this.chartId, seconds });
   }
 
   end(): void {
