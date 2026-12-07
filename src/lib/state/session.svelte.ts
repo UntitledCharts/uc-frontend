@@ -25,9 +25,13 @@ const EXPIRY_KEY = "expiry";
 // the stored session, readable before the session has loaded (e.g. in load functions); null on the server
 export function storedSessionKey(): string | null {
   if (!browser) return null;
-  const key = localStorage.getItem(SESSION_KEY);
-  const expiry = Number(localStorage.getItem(EXPIRY_KEY));
-  return key && expiry > Date.now() ? key : null;
+  try {
+    const key = localStorage.getItem(SESSION_KEY);
+    const expiry = Number(localStorage.getItem(EXPIRY_KEY));
+    return key && expiry > Date.now() ? key : null;
+  } catch {
+    return null;
+  }
 }
 
 class SessionState {
