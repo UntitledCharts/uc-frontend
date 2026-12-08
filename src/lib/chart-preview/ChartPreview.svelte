@@ -22,6 +22,7 @@
     showEffects = true,
     engineSettings = {},
     muted = false,
+    volume = 100,
     lazy = false,
     class: className = "",
     onReady,
@@ -171,6 +172,11 @@
 
   const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+  const setVolume = (target: WatchPreview, level: number) => {
+    target.bgmVolume = level / 100;
+    target.sfxVolume = level / 100;
+  };
+
   // set apart from the build, so a video that can't load doesn't take the preview down with it
   const showMv = (target: WatchPreview, source: MvSource | null) => {
     if (!source && !target.hasMv) return;
@@ -253,6 +259,7 @@
       reportedPlaying = false;
       attach(next);
       next.muted = muted;
+      setVolume(next, volume);
       report(next);
       showMv(next, untrack(() => mv));
       if (position > PREVIEW_START) next.seek(position);
@@ -328,6 +335,11 @@
   $effect(() => {
     const value = muted;
     if (player) player.muted = value;
+  });
+
+  $effect(() => {
+    const level = volume;
+    if (player) setVolume(player, level);
   });
 
   $effect(() => {

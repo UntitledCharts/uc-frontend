@@ -51,6 +51,8 @@ export type ChartPreviewProps = {
   // option values picked by name, applied over everything else except a replay's speed
   engineSettings?: Record<string, number>;
   muted?: boolean;
+  // 0 to 100, for the music and sound effects alike
+  volume?: number;
   lazy?: boolean;
   class?: string;
   onReady?: () => void;

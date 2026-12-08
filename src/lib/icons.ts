@@ -67,6 +67,7 @@ export { default as RiTrophyFill } from "remixicon-icon/trophy-fill.svelte";
 export { default as RiTrophyLine } from "remixicon-icon/trophy-line.svelte";
 export { default as RiVolumeUpLine } from "remixicon-icon/volume-up-line.svelte";
 export { default as RiVolumeMuteLine } from "remixicon-icon/volume-mute-line.svelte";
+export { default as RiVolumeDownLine } from "remixicon-icon/volume-down-line.svelte";
 export { default as RiFullscreenLine } from "remixicon-icon/fullscreen-line.svelte";
 export { default as RiFullscreenExitLine } from "remixicon-icon/fullscreen-exit-line.svelte";
 export { default as RiSubtractLine } from "remixicon-icon/subtract-line.svelte";

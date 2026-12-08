@@ -43,6 +43,7 @@
     RiPauseFill,
     RiRestartLine,
     RiVolumeUpLine,
+    RiVolumeDownLine,
     RiVolumeMuteLine,
     RiFullscreenLine,
     RiFullscreenExitLine,
@@ -136,6 +137,9 @@
   // the playback frame rate, only while playing, so it never covers an export
   let fps = $state<number | null>(null);
   let muted = $state(false);
+  // 0 to 100, kept for every preview and replay
+  let volume = $state(100);
+  const silent = $derived(muted || volume === 0);
   let tapIndicators = $state<TapIndicators>({ ...DEFAULT_TAP_INDICATORS });
   let tapIndicatorsOpen = $state(false);
   // engine options picked in the engine settings, kept for every preview and replay
@@ -365,6 +369,15 @@
     noteSpeed = Math.min(12, Math.max(1, Math.round((noteSpeed + delta) * 10) / 10));
   }
 
+  // unmuting at 0 would still be silent, so it comes back at full volume
+  function toggleMute() {
+    if (!silent) muted = true;
+    else {
+      muted = false;
+      if (volume === 0) volume = 100;
+    }
+  }
+
   function resetSettings() {
     noteSpeed = DEFAULTS.noteSpeed;
     showEffects = DEFAULTS.showEffects;
@@ -457,7 +470,7 @@
   });
 
   $effect(() => {
-    const snapshot = { noteSpeed, showEffects, fpsCounter };
+    const snapshot = { noteSpeed, showEffects, fpsCounter, volume };
     if (!settingsLoaded) return;
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(snapshot));
@@ -501,9 +514,21 @@
     const setMv: NonNullable<Window["setMv"]> = (video, offset = 0) => {
       mv = video === null ? null : { video, offset };
     };
+    const setMvLocal: NonNullable<Window["setMvLocal"]> = (offset = 0) => {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "video/*,.mkv";
+      input.addEventListener("change", () => {
+        const file = input.files?.[0];
+        if (file) setMv(file, offset);
+      });
+      input.click();
+    };
     window.setMv = setMv;
+    window.setMvLocal = setMvLocal;
     return () => {
       if (window.setMv === setMv) delete window.setMv;
+      if (window.setMvLocal === setMvLocal) delete window.setMvLocal;
     };
   });
 
@@ -515,6 +540,7 @@
         noteSpeed = saved.noteSpeed ?? noteSpeed;
         showEffects = saved.showEffects ?? showEffects;
         fpsCounter = saved.fpsCounter ?? fpsCounter;
+        if (typeof saved.volume === "number" && Number.isFinite(saved.volume)) volume = Math.min(100, Math.max(0, Math.round(saved.volume)));
       }
     } catch {
       void 0;
@@ -758,6 +784,7 @@
         {showEffects}
         {engineSettings}
         {muted}
+        {volume}
         lazy
         onError={(message) => console.error("Chart preview failed:", message)}
         onEngine={(value) => (engine = value)}
@@ -944,19 +971,37 @@
         class="range range-primary range-xs mx-1 min-w-0 flex-1"
       />
       <span class="shrink-0 text-xs text-white/60 tabular-nums">{fmt(duration)}</span>
-      <button
-        type="button"
-        onclick={() => (muted = !muted)}
-        aria-label={muted ? t("preview.unmute") : t("preview.mute")}
-        aria-pressed={muted}
-        class="grid size-9 shrink-0 place-items-center rounded-full hover:bg-white/15"
-      >
-        {#if muted}
-          <RiVolumeMuteLine class="block size-4.5" />
-        {:else}
-          <RiVolumeUpLine class="block size-4.5" />
-        {/if}
-      </button>
+      <div class="group/volume flex shrink-0 items-center">
+        <button
+          type="button"
+          onclick={toggleMute}
+          aria-label={silent ? t("preview.unmute") : t("preview.mute")}
+          aria-pressed={silent}
+          class="grid size-9 shrink-0 place-items-center rounded-full hover:bg-white/15"
+        >
+          {#if silent}
+            <RiVolumeMuteLine class="block size-4.5" />
+          {:else if volume < 50}
+            <RiVolumeDownLine class="block size-4.5" />
+          {:else}
+            <RiVolumeUpLine class="block size-4.5" />
+          {/if}
+        </button>
+        <!-- touch screens keep the device's own volume, the slider opens on hover or keyboard focus -->
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          value={silent ? 0 : volume}
+          oninput={(e) => {
+            volume = Number(e.currentTarget.value);
+            muted = false;
+          }}
+          aria-label={t("preview.volume")}
+          class="range range-primary range-xs w-0 opacity-0 transition-[width,opacity,margin] duration-200 group-hover/volume:mr-1 group-hover/volume:w-20 group-hover/volume:opacity-100 group-has-[:focus-visible]/volume:mr-1 group-has-[:focus-visible]/volume:w-20 group-has-[:focus-visible]/volume:opacity-100"
+        />
+      </div>
       <button
         type="button"
         onclick={() => (settingsOpen = !settingsOpen)}

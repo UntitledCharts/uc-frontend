@@ -1052,6 +1052,7 @@
     "seek": "Seek",
     "unmute": "Unmute",
     "mute": "Mute",
+    "volume": "Volume",
     "exitFullscreen": "Exit fullscreen",
     "fullscreen": "Fullscreen",
     "loadFailed": "This chart's preview couldn't load.",

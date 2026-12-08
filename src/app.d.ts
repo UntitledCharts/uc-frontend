@@ -20,6 +20,8 @@ declare global {
 		adsbygoogle?: { push(params: object): void };
 		// console only, for testing: shows a music video in place of the preview's background until the page is left
 		setMv?: (video: string | Blob | null, offset?: number) => void;
+		// the same, with a video file picked from the device
+		setMvLocal?: (offset?: number) => void;
 	}
 }
 
