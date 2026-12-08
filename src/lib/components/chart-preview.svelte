@@ -56,7 +56,6 @@
     RiSpeedFill,
     RiCheckLine,
     RiDownloadLine,
-    RiShareLine,
   } from "$lib/icons.js";
 
   const SETTINGS_KEY = "unch:preview-settings-v3";
@@ -432,17 +431,6 @@
   function closeExport() {
     if (videoExport?.phase === "done") URL.revokeObjectURL(videoExport.url);
     videoExport = null;
-  }
-
-  // phones save a shared video to their photos
-  const canShare = (file: File) => typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
-
-  async function shareVideo(file: File) {
-    try {
-      await navigator.share({ files: [file] });
-    } catch {
-      void 0;
-    }
   }
 
   // the preview takes over from any song bar or card that was playing, and vice versa
@@ -1068,16 +1056,6 @@
             <RiDownloadLine class="size-4" />
             {t("generic.download")}
           </a>
-          {#if canShare(video.file)}
-            <button
-              type="button"
-              onclick={() => shareVideo(video.file)}
-              class="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-4 py-2 text-sm font-semibold ring-1 ring-white/20 hover:bg-white/25"
-            >
-              <RiShareLine class="size-4" />
-              {t("generic.share")}
-            </button>
-          {/if}
           <button
             type="button"
             onclick={closeExport}
