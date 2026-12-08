@@ -139,7 +139,8 @@
     "opacity": "Opacità",
     "color": "Colore",
     "outline": "Schema",
-    "engineSettings": "Impostazioni del motore"
+    "engineSettings": "Impostazioni del motore",
+    "download": "Download"
   },
   "ads": {
     "advertisement": "Annuncio"
@@ -1035,6 +1036,8 @@
   },
   "preview": {
     "hitEffects": "Sindromi di successo",
+    "fpsCounter": "Contatore FPS",
+    "fps": "{1} FPS",
     "resources": "Risorse",
     "optionUnavailable": "Non si applica a questa anteprima",
     "preview": "Anteprima",
@@ -1046,10 +1049,12 @@
     "seek": "Cercare",
     "unmute": "Riattiva l'audio",
     "mute": "Silenzioso",
+    "volume": "Volume",
     "exitFullscreen": "Esci dalla modalità a schermo intero",
     "fullscreen": "A schermo intero",
     "loadFailed": "Impossibile caricare l'anteprima di questo grafico.",
-    "tooLarge": "Il grafico supera i limiti. Si prega di visualizzarlo in Sonolus."
+    "tooLarge": "Il grafico supera i limiti. Si prega di visualizzarlo in Sonolus.",
+    "seconds": "{1} secondi"
   },
   "files": {
     "noFile": "Nessun file selezionato",
@@ -1294,5 +1299,16 @@
     "noEditPermission": "Non hai l'autorizzazione per modificare questo grafico."
   },
   "videoExport": {
+    "title": "Esporta video",
+    "hint": "Il tuo dispositivo convertirà l'intero grafico in un video MP4. Questa operazione potrebbe richiedere del tempo.",
+    "resolution": "Risoluzione",
+    "frameRate": "Frequenza dei fotogrammi",
+    "fps": "{1} fps",
+    "start": "Esportare",
+    "exporting": "Esportazione del video in corso...",
+    "keepOpen": "Tieni aperta questa pagina finché non è terminato.",
+    "ready": "Il tuo video è pronto!",
+    "failed": "Impossibile esportare il video.",
+    "unsupported": "Il tuo browser non è in grado di esportare video."
   }
 }
