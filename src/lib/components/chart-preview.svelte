@@ -3,6 +3,7 @@
   import { onMount, untrack } from "svelte";
   import { page } from "$app/state";
   import { Stopwatch } from "$lib/state/tracking.js";
+  import { session } from "$lib/state/session.svelte";
   import { claimPlayback, holdsPlayback, releasePlayback } from "$lib/state/now-playing.js";
   import { cn } from "$lib/utils.js";
   import Sheet from "./sheet.svelte";
@@ -29,6 +30,7 @@
   import { i18n } from "$lib/i18n.svelte.js";
   import {
     defaultSelection,
+    fetchChart,
     fetchOfficialResources,
     previewResources,
     isSavedSkin,
@@ -66,9 +68,10 @@
   // taps on the same side right after a double tap keep jumping for this long
   const TAP_STREAK_MS = 700;
 
-  // with chartId, watching it play counts as a preview of that chart. videoName names exported videos
+  // with chartId, watching it play counts as a preview of that chart. videoName names exported videos, which link to linkChartId's chart
   let {
     chartId,
+    linkChartId,
     chartUrl,
     audioUrl,
     bgUrl = null,
@@ -77,6 +80,7 @@
     time = $bindable(PREVIEW_START),
   }: {
     chartId?: string;
+    linkChartId?: string;
     chartUrl: string;
     audioUrl: string;
     bgUrl?: string | null;
@@ -396,6 +400,17 @@
     engineSettings = Object.fromEntries(Object.entries(engineSettings).filter(([name]) => !EFFECT_OPTIONS.includes(name)));
   }
 
+  // English on every site language, and left off for those the chart credits, its owner included
+  async function exportWatermark(): Promise<string | undefined> {
+    if (!linkChartId) return undefined;
+    const key = session.sessionKey;
+    if (key && session.user) {
+      const details = await fetchChart(fetch, linkChartId, key, true).catch(() => null);
+      if (details?.viewer.chart_permissions.includes("credit")) return undefined;
+    }
+    return `Chart link @ untitledcharts.com/levels/UnCh-${linkChartId}`;
+  }
+
   async function startExport() {
     if (!preview || status !== "ready" || exporting) return;
     settingsOpen = false;
@@ -407,8 +422,10 @@
     exportProgress = 0;
     videoExport = { phase: "running" };
     try {
+      const watermarkLine = await exportWatermark();
       const video = await preview.exportVideo({
         ...exportQuality,
+        watermarkLine,
         signal: controller.signal,
         onProgress: (value) => (exportProgress = value),
       });

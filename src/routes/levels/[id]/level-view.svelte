@@ -453,6 +453,7 @@
         {#key chart.id}
           <ChartPreview
             chartId={chart.id}
+            linkChartId={chart.id}
             chartUrl={chartFileProxyUrl(chart)!}
             audioUrl={bgmProxyUrl(chart) ?? ""}
             bgUrl={backgroundUrl(chart)}

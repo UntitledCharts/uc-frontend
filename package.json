@@ -30,7 +30,7 @@
 	"dependencies": {
 		"@sonolus/core": "7.16.0",
 		"@tailwindcss/vite": "^4.3.0",
-		"@untitledcharts/sonolus-next-rush-preview": "https://github.com/UntitledCharts/sonolus-next-rush-preview/releases/download/v0.9.0/untitledcharts-sonolus-next-rush-preview-0.9.0.tgz",
+		"@untitledcharts/sonolus-next-rush-preview": "https://github.com/UntitledCharts/sonolus-next-rush-preview/releases/download/v0.9.1/untitledcharts-sonolus-next-rush-preview-0.9.1.tgz",
 		"tailwindcss": "^4.3.0",
 		"wavesurfer.js": "^7.12.8"
 	}
