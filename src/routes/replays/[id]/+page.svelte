@@ -103,6 +103,7 @@
         {#key data.name}
           <ChartPreview
             linkChartId={chart.id}
+            replayPlayer={score.account}
             chartUrl={chartFileProxyUrl(chart)!}
             audioUrl={bgmProxyUrl(chart) ?? ""}
             bgUrl={backgroundUrl(chart)}

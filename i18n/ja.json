@@ -436,11 +436,8 @@
     "charterPlaceholder": "譜面制作者名"
   },
   "preview": {
-    "scrollSpeed": "スクロール速度",
     "hitEffects": "ヒット効果",
     "preview": "プレビュー",
-    "slower": "もっとゆっくり",
-    "faster": "もっと早く",
     "chartPreview": "譜面プレビュー",
     "playPreview": "プレビューを再生",
     "closeSettings": "設定を閉じる",

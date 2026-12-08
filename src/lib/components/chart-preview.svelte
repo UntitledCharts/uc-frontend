@@ -37,6 +37,7 @@
     readSelection,
     checkSkinFiles,
     saveSelection,
+    type Account,
     type PreviewSelection,
     type Resource,
   } from "$lib/data/index.js";
@@ -49,8 +50,6 @@
     RiVolumeMuteLine,
     RiFullscreenLine,
     RiFullscreenExitLine,
-    RiSubtractLine,
-    RiAddLine,
     RiErrorWarningLine,
     RiSettings3Line,
     RiArrowRightSLine,
@@ -68,10 +67,12 @@
   // taps on the same side right after a double tap keep jumping for this long
   const TAP_STREAK_MS = 700;
 
-  // with chartId, watching it play counts as a preview of that chart. videoName names exported videos, which link to linkChartId's chart
+  // with chartId, watching it play counts as a preview of that chart. videoName names exported videos, which link to
+  // linkChartId's chart and, for a replay, name replayPlayer
   let {
     chartId,
     linkChartId,
+    replayPlayer,
     chartUrl,
     audioUrl,
     bgUrl = null,
@@ -81,6 +82,7 @@
   }: {
     chartId?: string;
     linkChartId?: string;
+    replayPlayer?: Pick<Account, "sonolus_id" | "sonolus_username" | "sonolus_handle">;
     chartUrl: string;
     audioUrl: string;
     bgUrl?: string | null;
@@ -368,10 +370,6 @@
     preview?.seekTo(Number.parseFloat((e.target as HTMLInputElement).value), true);
   }
 
-  function nudgeSpeed(delta: number) {
-    noteSpeed = Math.min(12, Math.max(1, Math.round((noteSpeed + delta) * 10) / 10));
-  }
-
   // unmuting at 0 would still be silent, so it comes back at full volume
   function toggleMute() {
     if (!silent) muted = true;
@@ -388,7 +386,7 @@
     engineSettings = {};
   }
 
-  // scroll speed has its own control, the rest are kept by name
+  // scroll speed is saved with the preview settings, the rest are kept by name
   function applyEngineSettings(changes: Record<string, number>) {
     const { "#NOTE_SPEED": speed, ...rest } = changes;
     if (speed !== undefined) noteSpeed = Math.min(12, Math.max(1, speed));
@@ -400,15 +398,19 @@
     engineSettings = Object.fromEntries(Object.entries(engineSettings).filter(([name]) => !EFFECT_OPTIONS.includes(name)));
   }
 
-  // English on every site language, and left off for those the chart credits, its owner included
-  async function exportWatermark(): Promise<string | undefined> {
-    if (!linkChartId) return undefined;
+  // English on every site language. The chart's link is left off for those it credits, its owner included, and the
+  // player for the one who played
+  async function exportWatermark(): Promise<string[]> {
+    const lines: string[] = [];
     const key = session.sessionKey;
-    if (key && session.user) {
-      const details = await fetchChart(fetch, linkChartId, key, true).catch(() => null);
-      if (details?.viewer.chart_permissions.includes("credit")) return undefined;
+    if (linkChartId) {
+      const details = key && session.user ? await fetchChart(fetch, linkChartId, key, true).catch(() => null) : null;
+      if (!details?.viewer.chart_permissions.includes("credit")) lines.push(`Chart @ untitledcharts.com/levels/UnCh-${linkChartId}`);
     }
-    return `Chart link @ untitledcharts.com/levels/UnCh-${linkChartId}`;
+    if (replayPlayer && replayPlayer.sonolus_id !== session.user?.sonolus_id) {
+      lines.push(`Player - ${replayPlayer.sonolus_username}#${replayPlayer.sonolus_handle}`);
+    }
+    return lines;
   }
 
   async function startExport() {
@@ -422,10 +424,10 @@
     exportProgress = 0;
     videoExport = { phase: "running" };
     try {
-      const watermarkLine = await exportWatermark();
+      const watermarkLines = await exportWatermark();
       const video = await preview.exportVideo({
         ...exportQuality,
-        watermarkLine,
+        watermarkLines,
         signal: controller.signal,
         onProgress: (value) => (exportProgress = value),
       });
@@ -658,22 +660,6 @@
       <RiRestartLine class="size-3.5" />
       {t("generic.reset")}
     </button>
-  </div>
-
-  <div class="space-y-2 border-t border-white/10 pt-3">
-    <div class="flex items-baseline justify-between">
-      <span class="text-sm">{t("preview.scrollSpeed")}</span>
-      <span class="font-heading text-sm font-semibold tabular-nums">{noteSpeed.toFixed(1)}</span>
-    </div>
-    <div class="flex items-center gap-2">
-      <button type="button" onclick={() => nudgeSpeed(-0.1)} aria-label={t("preview.slower")} class="grid size-7 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20">
-        <RiSubtractLine class="size-3.5" />
-      </button>
-      <input type="range" min="1" max="12" step="0.1" bind:value={noteSpeed} aria-label={t("preview.scrollSpeed")} class="range range-primary range-xs min-w-0 flex-1" />
-      <button type="button" onclick={() => nudgeSpeed(0.1)} aria-label={t("preview.faster")} class="grid size-7 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20">
-        <RiAddLine class="size-3.5" />
-      </button>
-    </div>
   </div>
 
   <label class="flex cursor-pointer items-center justify-between gap-3 border-t border-white/10 pt-3">

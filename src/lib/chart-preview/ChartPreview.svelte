@@ -3,6 +3,7 @@
   import type { ExportVideoOptions, MvSource, PreviewSource, WatchPreview } from "@untitledcharts/sonolus-next-rush-preview";
   import { PREVIEW_START, type ChartPreviewProps, type EngineState, type PreviewResources } from "./types";
   import { DEFAULT_TAP_INDICATORS } from "./tap-indicators";
+  import { parseSonolusJson, recordedOptions } from "$lib/data/index.js";
 
   let {
     chartUrl,
@@ -37,8 +38,10 @@
     translate: EngineState["translate"];
     exportSupported: () => boolean;
   };
-  type ChartFiles = Pick<PreviewSource, "level" | "bgm" | "background" | "replay">;
-  type EngineFiles = Pick<PreviewSource, "watch" | "configuration" | "rom" | "skin" | "particle" | "effect">;
+  type ChartFiles = Pick<PreviewSource, "level" | "bgm" | "background"> & {
+    replay?: { data: Uint8Array<ArrayBuffer>; configuration?: Uint8Array<ArrayBuffer> };
+  };
+  type EngineFiles = Pick<PreviewSource, "watch" | "rom" | "skin" | "particle" | "effect"> & { configuration: Uint8Array<ArrayBuffer> };
 
   const optionsDelay = 250;
 
@@ -58,6 +61,8 @@
   let applied: Record<string, number> = {};
   let updating = Promise.resolve();
   let translate: EngineState["translate"] | undefined;
+  // what the replay was recorded with, the viewer's own picks go over it
+  let recorded: Record<string, number> = {};
 
   const bytes = async (url: string) => {
     const response = await fetch(url);
@@ -124,12 +129,23 @@
     engineFiles = loadEngine(files);
   };
 
+  const replayOptions = async (configuration: Uint8Array<ArrayBuffer>, engineConfiguration: Uint8Array<ArrayBuffer>) => {
+    const [record, config] = await Promise.all([parseSonolusJson(configuration), parseSonolusJson(engineConfiguration)]);
+    const options: unknown[] = Array.isArray((config as { options?: unknown } | null)?.options) ? (config as { options: unknown[] }).options : [];
+    const names = options.flatMap((option) => {
+      const name = (option as { name?: unknown } | null)?.name;
+      return typeof name === "string" ? [name] : [];
+    });
+    return Object.fromEntries([...recordedOptions(record, names)].filter(([name]) => names.includes(name)));
+  };
+
   // a replay keeps the speed it was recorded at
   const engineOptions = (): Record<string, number> => {
     const effects = showEffects ? 1 : 0;
     const picked = Object.entries(engineSettings).filter(([name]) => !(replay && name === "#SPEED"));
     return {
       ...untrack(() => resources?.options),
+      ...recorded,
       "#NOTE_SPEED": Math.min(12, Math.max(1, noteSpeed)),
       "Auto Judgment Display": 0,
       "#NOTE_EFFECT": effects,
@@ -237,12 +253,18 @@
       old?.dispose();
       status = "loading";
       progress = 0;
+      const configuration = chart.replay?.configuration;
+      recorded = configuration ? await replayOptions(configuration, engine.configuration).catch(() => ({})) : {};
+      if (current !== generation) return;
       const options = engineOptions();
       const next = await create(
         canvas,
         { ...chart, ...engine, wasm, runtime: { options } },
         {
           worker: worker(),
+          // the options given are the recorded ones with the viewer's picks over them, a replay locked to its own would drop the picks
+          overrideReplayOptions: true,
+          rememberReplayOverride: false,
           tapIndicators: $state.snapshot(untrack(() => tapIndicators)),
           onProgress: (value) => {
             if (current === generation) progress = value;

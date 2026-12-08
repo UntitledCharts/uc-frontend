@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { i18n, t } from "$lib/i18n.svelte.js";
   import { cn } from "$lib/utils.js";
-  import { engineConfiguration, fetchOfficialResources, optionDecimals, sonolusJson } from "$lib/data/index.js";
+  import { engineConfiguration, fetchOfficialResources, optionDecimals, recordedOptions, sonolusJson } from "$lib/data/index.js";
   import type { EngineOption } from "@untitledcharts/sonolus-next-rush-preview";
 
   // the engine options a replay was recorded with, changed ones stand out from the engine's defaults
@@ -34,13 +34,10 @@
       const found = resources && engineConfiguration(resources, engine);
       const config = found ? ((await sonolusJson(found.url).catch(() => null)) as Record<string, unknown> | null) : null;
       const options = list(config?.options, isOption);
-      const record = (replay ?? {}) as Record<string, unknown>;
-      const values = list(record.options, isNumber);
-      // without recorded names the values follow the engine's option order
-      const names = Array.isArray(record.optionNames) ? list(record.optionNames, isString) : options.map((option) => option.name);
+      const recorded = recordedOptions(replay, options.map((option) => option.name));
       loaded = {
-        recorded: new Map(names.map((name, index) => [name, values[index]] as const).filter((entry) => entry[1] !== undefined)),
-        options: options.length ? options : names.map((name) => ({ name, def: Number.NaN, type: "slider", min: 0, max: 0, step: 0 })),
+        recorded,
+        options: options.length ? options : [...recorded.keys()].map((name) => ({ name, def: Number.NaN, type: "slider", min: 0, max: 0, step: 0 })),
         categories: new Map(
           list(config?.optionCategories, (entry): entry is { name: string; title: string } =>
             !!entry && typeof entry === "object" && isString((entry as { name: unknown }).name) && isString((entry as { title: unknown }).title),

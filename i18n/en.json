@@ -1035,15 +1035,12 @@
     "ratingPrecision": "The level can have up to {1} decimal places."
   },
   "preview": {
-    "scrollSpeed": "Scroll speed",
     "hitEffects": "Hit effects",
     "fpsCounter": "FPS counter",
     "fps": "{1} FPS",
     "resources": "Resources",
     "optionUnavailable": "Doesn't apply to this preview",
     "preview": "Preview",
-    "slower": "Slower",
-    "faster": "Faster",
     "chartPreview": "Chart preview",
     "playPreview": "Play preview",
     "closeSettings": "Close settings",

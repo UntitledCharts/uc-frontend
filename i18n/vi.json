@@ -442,11 +442,8 @@
     "charterPlaceholder": "Biên soạn Chart"
   },
   "preview": {
-    "scrollSpeed": "Tốc độ Note",
     "hitEffects": "Hiệu ứng Note",
     "preview": "Xem trước",
-    "slower": "Chậm hơn",
-    "faster": "Nhanh hơn",
     "chartPreview": "Xem trước Chart",
     "playPreview": "Phát bản xem trước",
     "closeSettings": "Đóng cài đặt",

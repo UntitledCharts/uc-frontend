@@ -70,7 +70,6 @@ export { default as RiVolumeMuteLine } from "remixicon-icon/volume-mute-line.sve
 export { default as RiVolumeDownLine } from "remixicon-icon/volume-down-line.svelte";
 export { default as RiFullscreenLine } from "remixicon-icon/fullscreen-line.svelte";
 export { default as RiFullscreenExitLine } from "remixicon-icon/fullscreen-exit-line.svelte";
-export { default as RiSubtractLine } from "remixicon-icon/subtract-line.svelte";
 export { default as RiTranslate2 } from "remixicon-icon/translate-2.svelte";
 export { default as RiImageLine } from "remixicon-icon/image-line.svelte";
 export { default as RiFileCodeLine } from "remixicon-icon/file-code-line.svelte";
