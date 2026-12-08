@@ -456,6 +456,7 @@
             chartUrl={chartFileProxyUrl(chart)!}
             audioUrl={bgmProxyUrl(chart) ?? ""}
             bgUrl={backgroundUrl(chart)}
+            videoName={chart.title}
           />
         {/key}
         <AdSlot class="mt-10" />

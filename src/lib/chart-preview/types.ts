@@ -1,4 +1,4 @@
-import type { EngineOption, TapIndicators } from "@untitledcharts/sonolus-next-rush-preview";
+import type { EngineOption, MvSource, TapIndicators } from "@untitledcharts/sonolus-next-rush-preview";
 
 // urls of the engine and the skin, particle and sound effect it plays with
 export type PreviewResources = {
@@ -35,6 +35,8 @@ export type ChartPreviewProps = {
   replay?: ReplayFiles | null;
   // how a replay's recorded touches are drawn, changes apply without reloading
   tapIndicators?: TapIndicators;
+  // a music video in place of the background, one that can't load leaves the background
+  mv?: MvSource | null;
   // null until they're known, the preview waits for them
   resources: PreviewResources | null;
   time?: number;
@@ -42,6 +44,8 @@ export type ChartPreviewProps = {
   status?: "idle" | "loading" | "ready" | "error" | "too-large";
   duration?: number;
   progress?: number;
+  // whether this browser can export the preview as a video, known once the player has loaded
+  exportable?: boolean;
   noteSpeed?: number;
   showEffects?: boolean;
   // option values picked by name, applied over everything else except a replay's speed

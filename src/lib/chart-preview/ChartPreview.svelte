@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import type { PreviewSource, WatchPreview } from "@untitledcharts/sonolus-next-rush-preview";
+  import type { ExportVideoOptions, MvSource, PreviewSource, WatchPreview } from "@untitledcharts/sonolus-next-rush-preview";
   import { PREVIEW_START, type ChartPreviewProps, type EngineState, type PreviewResources } from "./types";
   import { DEFAULT_TAP_INDICATORS } from "./tap-indicators";
 
@@ -10,12 +10,14 @@
     bgUrl = null,
     replay = null,
     tapIndicators = DEFAULT_TAP_INDICATORS,
+    mv = null,
     resources,
     time = $bindable(PREVIEW_START),
     playing = $bindable(false),
     status = $bindable("idle"),
     duration = $bindable(0),
     progress = $bindable(0),
+    exportable = $bindable(false),
     noteSpeed = 10.5,
     showEffects = true,
     engineSettings = {},
@@ -32,6 +34,7 @@
     create: typeof WatchPreview.create;
     worker: () => Worker;
     translate: EngineState["translate"];
+    exportSupported: () => boolean;
   };
   type ChartFiles = Pick<PreviewSource, "level" | "bgm" | "background" | "replay">;
   type EngineFiles = Pick<PreviewSource, "watch" | "configuration" | "rom" | "skin" | "particle" | "effect">;
@@ -68,7 +71,7 @@
   };
 
   const loadPackage = async (): Promise<Package> => {
-    const [{ WatchPreview, translateEngineText }, { default: wasm }, { default: PreviewWorker }] = await Promise.all([
+    const [{ WatchPreview, translateEngineText, exportSupported }, { default: wasm }, { default: PreviewWorker }] = await Promise.all([
       import("@untitledcharts/sonolus-next-rush-preview"),
       import("@untitledcharts/sonolus-next-rush-preview/wasm?url"),
       import("@untitledcharts/sonolus-next-rush-preview/worker?worker"),
@@ -78,6 +81,7 @@
       create: (canvas, source, options) => WatchPreview.create(canvas, source, options),
       worker: () => new PreviewWorker(),
       translate: translateEngineText,
+      exportSupported,
     };
   };
 
@@ -167,6 +171,14 @@
 
   const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+  // set apart from the build, so a video that can't load doesn't take the preview down with it
+  const showMv = (target: WatchPreview, source: MvSource | null) => {
+    if (!source && !target.hasMv) return;
+    target.setMv(source).catch((error) => {
+      if (target === player) onError?.(message(error));
+    });
+  };
+
   const exceedsLimits = (text: string) => /limit exceeded|exceeds its decoded size limit/.test(text);
 
   const fail = (error: unknown) => {
@@ -208,9 +220,10 @@
     const loading = Promise.all([pkg, chartFiles, engineFiles]);
     const current = ++generation;
     try {
-      const [{ wasm, create, worker, translate: text }, chart, engine] = await loading;
+      const [{ wasm, create, worker, translate: text, exportSupported }, chart, engine] = await loading;
       if (current !== generation) return;
       translate = text;
+      exportable = exportSupported();
       // the old player kept going while the files loaded
       const position = player?.currentTime ?? at;
       const old = player;
@@ -241,6 +254,7 @@
       attach(next);
       next.muted = muted;
       report(next);
+      showMv(next, untrack(() => mv));
       if (position > PREVIEW_START) next.seek(position);
       status = "ready";
       if (!readyOnce) {
@@ -279,6 +293,15 @@
     if (play) playing = true;
   };
 
+  // the whole chart into an MP4, playback pauses until it's done
+  export const exportVideo = (options: ExportVideoOptions) => {
+    if (!player || status !== "ready") return Promise.reject(new Error("The preview isn't ready"));
+    return player.exportVideo(options);
+  };
+
+  // frames drawn per second over the last second of playback, 0 while paused
+  export const frameRate = () => player?.frameRate ?? 0;
+
   $effect(() => {
     if (canvas && !lazy) activate();
   });
@@ -305,6 +328,11 @@
   $effect(() => {
     const value = muted;
     if (player) player.muted = value;
+  });
+
+  $effect(() => {
+    const source = mv;
+    if (player) showMv(player, source);
   });
 
   $effect(() => {

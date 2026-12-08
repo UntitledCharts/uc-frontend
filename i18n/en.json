@@ -139,7 +139,8 @@
     "opacity": "Opacity",
     "color": "Color",
     "outline": "Outline",
-    "engineSettings": "Engine settings"
+    "engineSettings": "Engine settings",
+    "download": "Download"
   },
   "ads": {
     "advertisement": "Advertisement"
@@ -1036,6 +1037,8 @@
   "preview": {
     "scrollSpeed": "Scroll speed",
     "hitEffects": "Hit effects",
+    "fpsCounter": "FPS counter",
+    "fps": "{1} FPS",
     "resources": "Resources",
     "optionUnavailable": "Doesn't apply to this preview",
     "preview": "Preview",
@@ -1052,7 +1055,8 @@
     "exitFullscreen": "Exit fullscreen",
     "fullscreen": "Fullscreen",
     "loadFailed": "This chart's preview couldn't load.",
-    "tooLarge": "Chart exceeds limits. Please view in Sonolus."
+    "tooLarge": "Chart exceeds limits. Please view in Sonolus.",
+    "seconds": "{1} seconds"
   },
   "files": {
     "noFile": "No file chosen",
@@ -1295,5 +1299,18 @@
       "notFollowing": "You're not following this user."
     },
     "noEditPermission": "You don't have permission to edit this chart."
+  },
+  "videoExport": {
+    "title": "Export video",
+    "hint": "Your device will render the whole chart into an MP4 video. This may take a while.",
+    "resolution": "Resolution",
+    "frameRate": "Frame rate",
+    "fps": "{1} fps",
+    "start": "Export",
+    "exporting": "Exporting video...",
+    "keepOpen": "Keep this page open until it's done.",
+    "ready": "Your video is ready!",
+    "failed": "The video couldn't be exported.",
+    "unsupported": "Your browser can't export videos."
   }
 }

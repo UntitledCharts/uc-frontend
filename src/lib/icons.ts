@@ -100,3 +100,6 @@ export { default as RiCornerDownRightLine } from "remixicon-icon/corner-down-rig
 export { default as RiNotificationOffLine } from "remixicon-icon/notification-off-line.svelte";
 export { default as RiLogoutCircleRLine } from "remixicon-icon/logout-circle-r-line.svelte";
 export { default as RiExchangeLine } from "remixicon-icon/exchange-line.svelte";
+export { default as RiRewindFill } from "remixicon-icon/rewind-fill.svelte";
+export { default as RiSpeedFill } from "remixicon-icon/speed-fill.svelte";
+export { default as RiDownloadLine } from "remixicon-icon/download-line.svelte";

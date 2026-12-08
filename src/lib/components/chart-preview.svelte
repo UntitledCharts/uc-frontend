@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "$lib/i18n.svelte.js";
   import { onMount, untrack } from "svelte";
+  import { page } from "$app/state";
   import { Stopwatch } from "$lib/state/tracking.js";
   import { claimPlayback, holdsPlayback, releasePlayback } from "$lib/state/now-playing.js";
   import { cn } from "$lib/utils.js";
@@ -8,17 +9,23 @@
   import PreviewResourcesDialog from "./preview-resources-dialog.svelte";
   import TapIndicatorsDialog from "./tap-indicators-dialog.svelte";
   import EngineSettingsDialog from "./engine-settings-dialog.svelte";
+  import ExportVideoDialog from "./export-video-dialog.svelte";
   import {
     ChartPreview,
+    DEFAULT_EXPORT_QUALITY,
     DEFAULT_TAP_INDICATORS,
     PREVIEW_START,
+    readExportQuality,
     readTapIndicators,
+    saveExportQuality,
     saveTapIndicators,
+    videoFileName,
     type ChartPreviewProps,
     type EngineState,
+    type ExportQuality,
     type ReplayFiles,
   } from "$lib/chart-preview";
-  import type { TapIndicators } from "@untitledcharts/sonolus-next-rush-preview";
+  import type { ExportedVideo, ExportVideoOptions, MvSource, TapIndicators } from "@untitledcharts/sonolus-next-rush-preview";
   import { i18n } from "$lib/i18n.svelte.js";
   import {
     defaultSelection,
@@ -44,19 +51,29 @@
     RiErrorWarningLine,
     RiSettings3Line,
     RiArrowRightSLine,
+    RiRewindFill,
+    RiSpeedFill,
+    RiCheckLine,
+    RiDownloadLine,
+    RiShareLine,
   } from "$lib/icons.js";
 
   const SETTINGS_KEY = "unch:preview-settings-v3";
   const ENGINE_SETTINGS_KEY = "unch:engine-settings-v1";
   const EFFECT_OPTIONS = ["#NOTE_EFFECT", "#LANE_EFFECT", "#SLOT_EFFECT"];
+  const SEEK_STEP = 5;
+  const DOUBLE_TAP_MS = 300;
+  // taps on the same side right after a double tap keep jumping for this long
+  const TAP_STREAK_MS = 700;
 
-  // with chartId, watching it play counts as a preview of that chart
+  // with chartId, watching it play counts as a preview of that chart. videoName names exported videos
   let {
     chartId,
     chartUrl,
     audioUrl,
     bgUrl = null,
     replay = null,
+    videoName,
     time = $bindable(PREVIEW_START),
   }: {
     chartId?: string;
@@ -64,10 +81,15 @@
     audioUrl: string;
     bgUrl?: string | null;
     replay?: (ReplayFiles & { engine: string }) | null;
+    videoName: string;
     time?: number;
   } = $props();
 
-  type Preview = { seekTo: (seconds: number, play?: boolean) => void };
+  type Preview = {
+    seekTo: (seconds: number, play?: boolean) => void;
+    exportVideo: (options: ExportVideoOptions) => Promise<ExportedVideo>;
+    frameRate: () => number;
+  };
 
   let stage = $state<HTMLDivElement>();
   let preview = $state<Preview>();
@@ -106,9 +128,13 @@
   const DEFAULTS = {
     noteSpeed: 10.5,
     showEffects: true,
+    fpsCounter: false,
   };
   let noteSpeed = $state(DEFAULTS.noteSpeed);
   let showEffects = $state(DEFAULTS.showEffects);
+  let fpsCounter = $state(DEFAULTS.fpsCounter);
+  // the playback frame rate, only while playing, so it never covers an export
+  let fps = $state<number | null>(null);
   let muted = $state(false);
   let tapIndicators = $state<TapIndicators>({ ...DEFAULT_TAP_INDICATORS });
   let tapIndicatorsOpen = $state(false);
@@ -117,6 +143,24 @@
   let engine = $state<EngineState | null>(null);
   let engineSettingsOpen = $state(false);
   let settingsLoaded = false;
+
+  let exportable = $state(false);
+  let exportOpen = $state(false);
+  let exportQuality = $state<ExportQuality>({ ...DEFAULT_EXPORT_QUALITY });
+  type VideoExport = { phase: "running" } | { phase: "done"; file: File; url: string } | { phase: "failed" };
+  let videoExport = $state<VideoExport | null>(null);
+  let exportProgress = $state(0);
+  let exportController: AbortController | undefined;
+  const exporting = $derived(videoExport?.phase === "running");
+
+  // the jump the arrow keys or double taps made on one side, shown until they stop
+  let jumpSide = $state(0);
+  let jumpTotal = $state(0);
+  let jumpTimer: ReturnType<typeof setTimeout> | undefined;
+  let tapTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastTap = { at: -Infinity, side: 0 };
+  let tapsJumpUntil = -Infinity;
+  let seekBar = $state<HTMLInputElement>();
 
   // the official engines, skins, effects and particles Sonolus offers, the choice is kept in a cookie
   let resourceList = $state<Resource[] | null>(null);
@@ -193,15 +237,36 @@
     active = false;
   }
 
-  // mouse: clicking the picture plays and pauses. touch: tapping it shows or hides the controls
-  function tapPicture() {
-    if (lastPointer === "touch" || lastPointer === "pen") {
-      if (active) conceal();
-      else reveal();
+  // Mouse: clicking the picture plays and pauses. Touch: tapping it shows or hides the controls, once it's clear no
+  // second tap follows. A double tap on either half jumps back or forward, as do taps on that side right after it.
+  function tapPicture(e: MouseEvent) {
+    if (lastPointer !== "touch" && lastPointer !== "pen") {
+      toggle();
+      reveal();
       return;
     }
-    toggle();
-    reveal();
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    // the fallback fullscreen turns the picture sideways on an upright phone
+    const across = pseudoFullscreen && portrait ? (e.clientY - box.top) / box.height : (e.clientX - box.left) / box.width;
+    const side = across < 0.5 ? -1 : 1;
+    clearTimeout(tapTimer);
+    if ((e.timeStamp - lastTap.at < DOUBLE_TAP_MS && side === lastTap.side) || (e.timeStamp < tapsJumpUntil && side === jumpSide)) {
+      lastTap = { at: -Infinity, side: 0 };
+      tapsJumpUntil = e.timeStamp + TAP_STREAK_MS;
+      jump(side);
+      return;
+    }
+    lastTap = { at: e.timeStamp, side };
+    tapTimer = setTimeout(() => (active ? conceal() : reveal()), DOUBLE_TAP_MS);
+  }
+
+  function jump(direction: number) {
+    if (status !== "ready" || exporting) return;
+    jumpTotal = direction === jumpSide ? jumpTotal + SEEK_STEP : SEEK_STEP;
+    jumpSide = direction;
+    preview?.seekTo(Math.min(duration, Math.max(PREVIEW_START, time + direction * SEEK_STEP)));
+    clearTimeout(jumpTimer);
+    jumpTimer = setTimeout(() => (jumpSide = 0), TAP_STREAK_MS);
   }
 
   // paused, the controls stay up until the mouse leaves; playing, they fade after a moment
@@ -280,7 +345,7 @@
   }
 
   function toggle() {
-    if (status !== "ready") return;
+    if (status !== "ready" || exporting) return;
     playing = !playing;
     wantsPlay = playing;
   }
@@ -303,6 +368,7 @@
   function resetSettings() {
     noteSpeed = DEFAULTS.noteSpeed;
     showEffects = DEFAULTS.showEffects;
+    fpsCounter = DEFAULTS.fpsCounter;
     engineSettings = {};
   }
 
@@ -316,6 +382,54 @@
   // the hit effects toggle takes the effect options back from the engine settings
   function clearEffectSettings() {
     engineSettings = Object.fromEntries(Object.entries(engineSettings).filter(([name]) => !EFFECT_OPTIONS.includes(name)));
+  }
+
+  async function startExport() {
+    if (!preview || status !== "ready" || exporting) return;
+    settingsOpen = false;
+    wantsPlay = false;
+    closeExport();
+    saveExportQuality(exportQuality);
+    const controller = new AbortController();
+    exportController = controller;
+    exportProgress = 0;
+    videoExport = { phase: "running" };
+    try {
+      const video = await preview.exportVideo({
+        ...exportQuality,
+        signal: controller.signal,
+        onProgress: (value) => (exportProgress = value),
+      });
+      if (exportController !== controller) return;
+      const file = new File([video.blob], videoFileName(videoName), { type: "video/mp4" });
+      videoExport = { phase: "done", file, url: URL.createObjectURL(file) };
+    } catch (error) {
+      if (exportController !== controller) return;
+      if (controller.signal.aborted) {
+        videoExport = null;
+      } else {
+        console.error("Video export failed:", error);
+        videoExport = { phase: "failed" };
+      }
+    } finally {
+      if (exportController === controller) exportController = undefined;
+    }
+  }
+
+  function closeExport() {
+    if (videoExport?.phase === "done") URL.revokeObjectURL(videoExport.url);
+    videoExport = null;
+  }
+
+  // phones save a shared video to their photos
+  const canShare = (file: File) => typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
+
+  async function shareVideo(file: File) {
+    try {
+      await navigator.share({ files: [file] });
+    } catch {
+      void 0;
+    }
   }
 
   // the preview takes over from any song bar or card that was playing, and vice versa
@@ -343,13 +457,21 @@
   });
 
   $effect(() => {
-    const snapshot = { noteSpeed, showEffects };
+    const snapshot = { noteSpeed, showEffects, fpsCounter };
     if (!settingsLoaded) return;
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(snapshot));
     } catch {
       void 0;
     }
+  });
+
+  // it appears once there is a second of frames to count
+  $effect(() => {
+    fps = null;
+    if (!fpsCounter || !playing || status !== "ready" || videoExport) return;
+    const timer = setInterval(() => (fps = Math.round(preview?.frameRate() ?? 0)), 500);
+    return () => clearInterval(timer);
   });
 
   $effect(() => {
@@ -367,6 +489,24 @@
     }
   });
 
+  // set with window.setMv from the console, it lasts only as long as the page it was set on
+  let mv = $state.raw<MvSource | null>(null);
+
+  $effect(() => {
+    void page.url.pathname;
+    mv = null;
+  });
+
+  onMount(() => {
+    const setMv: NonNullable<Window["setMv"]> = (video, offset = 0) => {
+      mv = video === null ? null : { video, offset };
+    };
+    window.setMv = setMv;
+    return () => {
+      if (window.setMv === setMv) delete window.setMv;
+    };
+  });
+
   onMount(() => {
     void loadResources();
     try {
@@ -374,11 +514,13 @@
       if (saved) {
         noteSpeed = saved.noteSpeed ?? noteSpeed;
         showEffects = saved.showEffects ?? showEffects;
+        fpsCounter = saved.fpsCounter ?? fpsCounter;
       }
     } catch {
       void 0;
     }
     tapIndicators = readTapIndicators();
+    exportQuality = readExportQuality();
     try {
       const saved: unknown = JSON.parse(localStorage.getItem(ENGINE_SETTINGS_KEY) ?? "null");
       if (saved && typeof saved === "object") {
@@ -407,6 +549,11 @@
       portraitQuery.removeEventListener("change", onOrientation);
       releasePlayback(player);
       clearTimeout(idleTimer);
+      clearTimeout(tapTimer);
+      clearTimeout(jumpTimer);
+      exportController?.abort();
+      exportController = undefined;
+      closeExport();
     };
   });
 
@@ -458,7 +605,13 @@
     if (e.key === " " || e.key === "k") {
       e.preventDefault();
       toggle();
+      return;
     }
+    if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // sliders and fields keep their arrow keys, the seek bar jumps like the picture
+    if (e.target !== seekBar && (e.target as HTMLElement).closest("input, select, textarea")) return;
+    e.preventDefault();
+    jump(e.key === "ArrowLeft" ? -1 : 1);
   }
 
   function fmt(s: number) {
@@ -497,6 +650,11 @@
     <input type="checkbox" bind:checked={showEffects} onchange={clearEffectSettings} class="toggle toggle-primary toggle-sm" />
   </label>
 
+  <label class="flex cursor-pointer items-center justify-between gap-3 border-t border-white/10 pt-3">
+    <span class="text-sm">{t("preview.fpsCounter")}</span>
+    <input type="checkbox" bind:checked={fpsCounter} class="toggle toggle-primary toggle-sm" />
+  </label>
+
   <button
     type="button"
     onclick={() => (resourcesOpen = true)}
@@ -529,6 +687,19 @@
         <RiArrowRightSLine class="size-4" />
       </span>
     </button>
+  {/if}
+
+  <button
+    type="button"
+    onclick={() => (exportOpen = true)}
+    disabled={!exportable || status !== "ready"}
+    class="flex w-full items-center justify-between gap-3 border-t border-white/10 pt-3 text-left disabled:opacity-50"
+  >
+    <span class="text-sm">{t("videoExport.title")}</span>
+    <RiArrowRightSLine class="size-4 text-white/60" />
+  </button>
+  {#if status === "ready" && !exportable}
+    <p class="text-xs text-white/50">{t("videoExport.unsupported")}</p>
   {/if}
 {/snippet}
 
@@ -575,12 +746,14 @@
         bgUrl={engineBgUrl}
         {replay}
         {tapIndicators}
+        {mv}
         {resources}
         bind:time
         bind:playing
         bind:status
         bind:duration
         bind:progress
+        bind:exportable
         {noteSpeed}
         {showEffects}
         {engineSettings}
@@ -663,8 +836,38 @@
         type="button"
         onclick={tapPicture}
         aria-label={playing ? t("generic.pause") : playLabel}
-        class={cn("absolute inset-0 cursor-pointer", playing && !chrome && "cursor-none")}
+        class={cn("absolute inset-0 cursor-pointer touch-manipulation", playing && !chrome && "cursor-none")}
       ></button>
+    {/if}
+
+    {#if jumpSide !== 0}
+      <div
+        aria-hidden="true"
+        class={cn(
+          "pointer-events-none absolute top-1/2 z-10 flex -translate-y-1/2 flex-col items-center gap-1 rounded-2xl bg-slate-950/55 px-4 py-3 text-white",
+          jumpSide < 0 ? "left-[8%]" : "right-[8%]",
+        )}
+      >
+        {#if jumpSide < 0}
+          <RiRewindFill class="block size-6" />
+        {:else}
+          <RiSpeedFill class="block size-6" />
+        {/if}
+        <span class="text-xs font-semibold tabular-nums">{t("preview.seconds", [jumpTotal])}</span>
+      </div>
+    {/if}
+
+    {#if fps !== null}
+      <!-- where exported videos carry the watermark, above the controls while they show -->
+      <div
+        aria-hidden="true"
+        class={cn(
+          "pointer-events-none absolute left-2.5 z-10 rounded-md bg-slate-950/55 px-1.5 py-0.5 text-xs font-semibold text-white tabular-nums transition-[bottom] duration-300",
+          started && chrome ? "bottom-14" : "bottom-2.5",
+        )}
+      >
+        {t("preview.fps", [fps])}
+      </div>
     {/if}
 
     {#if !playing && chrome && !(settingsOpen && !settingsInSheet)}
@@ -730,6 +933,7 @@
       </button>
       <span class="shrink-0 text-xs text-white/85 tabular-nums">{fmt(time)}</span>
       <input
+        bind:this={seekBar}
         type="range"
         min={PREVIEW_START}
         max={duration || 1}
@@ -779,6 +983,86 @@
       </button>
     </div>
   {/if}
+
+  {#if videoExport}
+    {@const percent = Math.floor(exportProgress * 100)}
+    <div class="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-slate-950/90 px-6 text-center text-white">
+      {#if videoExport.phase === "running"}
+        <div class="w-full max-w-xs space-y-2" role="status">
+          <p class="text-sm font-medium">{t("videoExport.exporting")}</p>
+          <div
+            class="h-1.5 w-full overflow-hidden rounded-full bg-white/20"
+            role="progressbar"
+            aria-label={t("videoExport.exporting")}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+          >
+            <div class="h-full rounded-full bg-white" style={`width:${percent}%`}></div>
+          </div>
+          <p class="text-xs text-white/70 tabular-nums">{percent}%</p>
+        </div>
+        <p class="text-xs text-white/60">{t("videoExport.keepOpen")}</p>
+        <button
+          type="button"
+          onclick={() => exportController?.abort()}
+          class="rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold ring-1 ring-white/20 hover:bg-white/20"
+        >
+          {t("generic.cancel")}
+        </button>
+      {:else if videoExport.phase === "done"}
+        {@const video = videoExport}
+        <RiCheckLine class="block size-8 text-emerald-300" />
+        <p class="text-sm font-medium">{t("videoExport.ready")}</p>
+        <div class="flex flex-wrap justify-center gap-2">
+          <a
+            href={video.url}
+            download={video.file.name}
+            class="inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-white/90"
+          >
+            <RiDownloadLine class="size-4" />
+            {t("generic.download")}
+          </a>
+          {#if canShare(video.file)}
+            <button
+              type="button"
+              onclick={() => shareVideo(video.file)}
+              class="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-4 py-2 text-sm font-semibold ring-1 ring-white/20 hover:bg-white/25"
+            >
+              <RiShareLine class="size-4" />
+              {t("generic.share")}
+            </button>
+          {/if}
+          <button
+            type="button"
+            onclick={closeExport}
+            class="rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold ring-1 ring-white/20 hover:bg-white/20"
+          >
+            {t("generic.close")}
+          </button>
+        </div>
+      {:else}
+        <RiErrorWarningLine class="block size-8 text-rose-300" />
+        <p class="text-sm">{t("videoExport.failed")}</p>
+        <div class="flex flex-wrap justify-center gap-2">
+          <button
+            type="button"
+            onclick={startExport}
+            class="rounded-lg bg-white/15 px-4 py-2 text-sm font-semibold ring-1 ring-white/20 hover:bg-white/25"
+          >
+            {t("generic.tryAgain")}
+          </button>
+          <button
+            type="button"
+            onclick={closeExport}
+            class="rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold ring-1 ring-white/20 hover:bg-white/20"
+          >
+            {t("generic.close")}
+          </button>
+        </div>
+      {/if}
+    </div>
+  {/if}
 </div>
 
 {#if settingsInSheet}
@@ -796,6 +1080,8 @@
 {#if replay}
   <TapIndicatorsDialog bind:open={tapIndicatorsOpen} bind:settings={tapIndicators} />
 {/if}
+
+<ExportVideoDialog bind:open={exportOpen} bind:quality={exportQuality} onexport={startExport} />
 
 {#if engine}
   <EngineSettingsDialog bind:open={engineSettingsOpen} {engine} onapply={applyEngineSettings} onreset={resetSettings} />

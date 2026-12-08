@@ -106,6 +106,7 @@
             audioUrl={bgmProxyUrl(chart) ?? ""}
             bgUrl={backgroundUrl(chart)}
             replay={{ ...score.replay, engine: score.engine }}
+            videoName={`${chart.title} - ${score.account.sonolus_username}`}
           />
         {/key}
       {/if}
